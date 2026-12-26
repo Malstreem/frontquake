@@ -1,4 +1,4 @@
-import { createApp, h, ref } from 'vue';
+import { createApp, ref, h } from 'vue';
 
 /** Two nested elements that both react to a click. */
 createApp({

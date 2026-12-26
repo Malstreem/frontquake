@@ -1,6 +1,6 @@
 import type { BrowserContext } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { expect, openNode, serve, step, test, type Node } from './pages.js';
+import { type Node, openNode, expect, serve, step, test } from './pages.js';
 
 declare global {
   interface Window {

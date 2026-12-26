@@ -1,7 +1,7 @@
-import type { NodeId, UrlPattern } from '@frontquake/core';
+import type { UrlPattern, NodeId } from '@frontquake/core';
 import { patternSource } from '@frontquake/core/host';
-import { LOAD_PATH, LOADED_ALL, type AppConfig } from '@frontquake/core/protocol';
-import type { Page, Request, Route } from '@playwright/test';
+import { type AppConfig, LOADED_ALL, LOAD_PATH } from '@frontquake/core/protocol';
+import type { Request, Route, Page } from '@playwright/test';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 export interface PageApp {

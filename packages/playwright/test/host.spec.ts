@@ -1,18 +1,18 @@
 import {
-  delay,
-  drop,
-  duplicate,
+  type TraceEventType,
   formatComparison,
-  parseTrace,
-  runExperiment,
   type Invariant,
   type PlannedOp,
-  type TraceEventType,
+  runExperiment,
+  parseTrace,
+  duplicate,
+  delay,
+  drop,
 } from '@frontquake/core';
 import type { NodeHost } from '@frontquake/core/host';
 import { readFile } from 'node:fs/promises';
 import { createPageHost } from '../src/host.js';
-import { expect, test as base, type PageExperiment, type PageRunResult } from '../src/index.js';
+import { type PageExperiment, type PageRunResult, test as base, expect } from '../src/index.js';
 
 const test = base.extend({ baseURL: 'http://frontquake.test' });
 

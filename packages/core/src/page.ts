@@ -1,7 +1,7 @@
 import { SCRIPT, STYLE } from './page-assets.js';
 import { describeOverview, describeRest } from './report.js';
-import { field, namesOf, SERVER, tellStory, type Line } from './timeline.js';
-import type { RunResult, Trace, TraceEvent, TraceEventType } from './types.js';
+import { type Line, tellStory, namesOf, SERVER, field } from './timeline.js';
+import type { TraceEventType, TraceEvent, RunResult, Trace } from './types.js';
 
 const ROW = 26;
 const TIME = 76;

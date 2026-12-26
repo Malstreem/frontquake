@@ -1,5 +1,5 @@
 import { formatReport } from './report.js';
-import type { Experiment, FaultId, Only, PlannedOp, RunResult } from './types.js';
+import type { Experiment, PlannedOp, RunResult, FaultId, Only } from './types.js';
 
 const DEFAULT_MAX_RUNS = 100;
 

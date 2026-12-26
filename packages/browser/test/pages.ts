@@ -1,5 +1,5 @@
-import { test as base, type BrowserContext, type Page } from '@playwright/test';
-import type { NodeEffects, NodeRuntime, RuntimeConfig } from '@frontquake/core/protocol';
+import { type BrowserContext, test as base, type Page } from '@playwright/test';
+import type { RuntimeConfig, NodeEffects, NodeRuntime } from '@frontquake/core/protocol';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 

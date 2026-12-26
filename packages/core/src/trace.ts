@@ -1,7 +1,7 @@
-import { snapshot, stableStringify } from './json.js';
+import { stableStringify, snapshot } from './json.js';
 import type { NodeId } from './protocol.js';
 import { hash32 } from './rng.js';
-import type { Trace, TraceEvent, TraceEventType } from './types.js';
+import type { TraceEventType, TraceEvent, Trace } from './types.js';
 
 export function fingerprint(value: unknown): string {
   const text = stableStringify(value);

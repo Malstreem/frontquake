@@ -1,17 +1,17 @@
 import {
-  converged,
-  delay,
-  drop,
-  duplicate,
+  type TraceEventType,
   formatComparison,
-  formatReport,
-  reorder,
   type FaultRule,
   type Invariant,
+  formatReport,
+  converged,
+  duplicate,
   type Json,
-  type TraceEventType,
+  reorder,
+  delay,
+  drop,
 } from '@frontquake/core';
-import { expect, test, type PageExperiment, type PageRunResult } from '@frontquake/playwright';
+import { type PageExperiment, type PageRunResult, expect, test } from '@frontquake/playwright';
 
 type Variant = 'absolute' | 'delta' | 'gcounter';
 

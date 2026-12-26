@@ -1,4 +1,5 @@
 import eslint from '@eslint/js';
+import perfectionist from 'eslint-plugin-perfectionist';
 import tseslint from 'typescript-eslint';
 
 /**
@@ -21,6 +22,20 @@ export default tseslint.config(
   { ignores: ['**/dist/', '**/.build/', '**/test-results/', 'docs/'] },
   eslint.configs.recommended,
   ...tseslint.configs.recommended,
+  {
+    plugins: { perfectionist },
+    rules: {
+      // Longest name first. `pnpm lint --fix` sorts them.
+      'perfectionist/sort-named-imports': [
+        'error',
+        {
+          type: 'line-length',
+          order: 'desc',
+          fallbackSort: { type: 'alphabetical', order: 'asc' },
+        },
+      ],
+    },
+  },
   {
     files: ['packages/*/src/**'],
     rules: {

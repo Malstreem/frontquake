@@ -1,6 +1,6 @@
 import type { EventId, NodeId } from '../protocol.js';
 import type { UnheardEvent } from '../types.js';
-import type { ActionOf, Circumstances, RunContext } from './context.js';
+import type { Circumstances, RunContext, ActionOf } from './context.js';
 
 interface SentEvent {
   readonly unheard: Omit<UnheardEvent, 'nextListener'>;

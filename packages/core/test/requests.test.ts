@@ -1,30 +1,30 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-  delay,
-  drop,
-  duplicate,
-  formatReport,
-  reorder,
-  runExperiment,
-  type Experiment,
+  type TraceEventType,
   type FaultContext,
   type FaultPolicy,
-  type Invariant,
-  type Json,
   type NetworkRule,
+  type Experiment,
+  type Invariant,
   type PlannedOp,
   type RunResult,
-  type TraceEventType,
+  runExperiment,
+  formatReport,
+  duplicate,
+  type Json,
+  reorder,
+  delay,
+  drop,
 } from '../src/index.js';
 import type { NodeHost } from '../src/host.js';
 import {
-  createMemoryHost,
-  type MemoryAnswer,
-  type MemoryApp,
-  type MemoryNodeContext,
   type MemoryPendingRequest,
+  type MemoryNodeContext,
   type MemoryRequest,
+  type MemoryAnswer,
+  createMemoryHost,
+  type MemoryApp,
 } from '../src/testing.js';
 
 type CreateApp = (context: MemoryNodeContext) => MemoryApp;

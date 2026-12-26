@@ -1,6 +1,6 @@
 import type { Experiment, FaultRule, Invariant, Json } from '../src/index.js';
 import { converged } from '../src/index.js';
-import type { MemoryApp, MemoryNodeContext } from '../src/testing.js';
+import type { MemoryNodeContext, MemoryApp } from '../src/testing.js';
 
 export type Variant = 'absolute' | 'delta' | 'gcounter';
 

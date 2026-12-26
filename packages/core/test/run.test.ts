@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
-  compareTraces,
-  delay,
-  drop,
-  duplicate,
-  noUncaughtErrors,
-  reorder,
-  runExperiment,
-  type Experiment,
+  type TraceEventType,
   type FaultPolicy,
+  noUncaughtErrors,
+  type Experiment,
   type PlannedOp,
   type RunResult,
-  type TraceEventType,
+  compareTraces,
+  runExperiment,
+  duplicate,
+  reorder,
+  delay,
+  drop,
 } from '../src/index.js';
 import type { NodeHost } from '../src/host.js';
-import { createMemoryHost, type MemoryApp, type MemoryNodeContext } from '../src/testing.js';
+import { type MemoryNodeContext, createMemoryHost, type MemoryApp } from '../src/testing.js';
 import { counterExperiment, counters } from './counters.js';
 
 /** Sends numbered messages and remembers what it receives. */

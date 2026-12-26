@@ -1,9 +1,9 @@
-import { delay, drop, duplicate, type PlannedOp, type TraceEventType } from '@frontquake/core';
+import { type TraceEventType, type PlannedOp, duplicate, delay, drop } from '@frontquake/core';
 import type { BrowserContext } from '@playwright/test';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { expect, test, type PageExperiment, type PageRunResult } from '../src/index.js';
+import { type PageExperiment, type PageRunResult, expect, test } from '../src/index.js';
 
 type Way = 'fetch' | 'xhr';
 

@@ -1,12 +1,12 @@
 import {
-  converged,
-  formatComparison,
-  formatReport,
-  type Json,
-  type PlannedOp,
   type TraceEventType,
+  formatComparison,
+  type PlannedOp,
+  formatReport,
+  converged,
+  type Json,
 } from '@frontquake/core';
-import { expect, test as base, type PageExperiment, type PageRunResult } from '../src/index.js';
+import { type PageExperiment, type PageRunResult, test as base, expect } from '../src/index.js';
 
 const test = base.extend({ baseURL: 'http://frontquake.test' });
 

@@ -1,4 +1,4 @@
-import { expect, logged, openNode, ORIGIN, runCase, serve, test, type Cases } from './pages.js';
+import { type Cases, openNode, runCase, expect, logged, ORIGIN, serve, test } from './pages.js';
 
 /** Each case uses events called `x` or `y`, which are recorded on our page. */
 const cases: Cases = {

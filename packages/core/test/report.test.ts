@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
-  assertPassed,
-  compareTraces,
-  delay,
-  drop,
   formatComparison,
+  serializeTrace,
+  compareTraces,
+  runExperiment,
+  assertPassed,
   formatReport,
   parseTrace,
-  runExperiment,
-  serializeTrace,
+  delay,
+  drop,
 } from '../src/index.js';
 import { createMemoryHost } from '../src/testing.js';
-import { counterExperiment, counters, type Variant } from './counters.js';
+import { counterExperiment, type Variant, counters } from './counters.js';
 
 const run = (variant: Variant, seed = 1) =>
   runExperiment(

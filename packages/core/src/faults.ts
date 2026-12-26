@@ -1,7 +1,7 @@
 import { stableStringify } from './json.js';
 import { createRng } from './rng.js';
 import type { NodeId } from './protocol.js';
-import type { FaultContext, FaultPolicy, FaultRule, Link, FaultVerdict } from './types.js';
+import type { FaultContext, FaultVerdict, FaultPolicy, FaultRule, Link } from './types.js';
 
 export const DELIVER_NOW: FaultVerdict = { deliveries: [{ delayMs: 0 }], mayOvertake: false };
 

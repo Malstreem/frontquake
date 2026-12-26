@@ -1,6 +1,6 @@
-import type { NodeId, TimerId } from '../protocol.js';
+import type { TimerId, NodeId } from '../protocol.js';
 import type { WaitingTimer } from '../types.js';
-import type { ActionOf, Circumstances, Finished, RunContext, TimerStep } from './context.js';
+import type { Circumstances, RunContext, TimerStep, ActionOf, Finished } from './context.js';
 import { requireWhole } from './require.js';
 
 interface Timer extends WaitingTimer {

@@ -1,13 +1,13 @@
 import {
-  expect,
-  logged,
-  openNode,
-  ORIGIN,
-  runCase,
-  serve,
-  test,
   type Cases,
   type Node,
+  openNode,
+  runCase,
+  expect,
+  logged,
+  ORIGIN,
+  serve,
+  test,
 } from './pages.js';
 
 const cases: Cases = {

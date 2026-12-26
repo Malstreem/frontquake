@@ -1,7 +1,7 @@
-import type { AppConfig, NodeAction, NodeEffects } from '@frontquake/core/protocol';
+import type { NodeEffects, NodeAction, AppConfig } from '@frontquake/core/protocol';
 import type { BrowserContext } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { expect, openNode, ORIGIN, serve, step, test, type Node } from './pages.js';
+import { type Node, openNode, expect, ORIGIN, serve, step, test } from './pages.js';
 
 const SHELL: AppConfig = { node: 'shell' };
 const CATALOGUE: AppConfig = { node: 'catalogue', code: '/catalogue/' };

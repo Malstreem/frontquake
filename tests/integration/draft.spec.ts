@@ -1,15 +1,15 @@
 import {
+  type TraceEventType,
+  formatComparison,
+  type Invariant,
+  formatReport,
   converged,
+  duplicate,
+  reorder,
   delay,
   drop,
-  duplicate,
-  formatComparison,
-  formatReport,
-  reorder,
-  type Invariant,
-  type TraceEventType,
 } from '@frontquake/core';
-import { expect, test, type PageExperiment, type PageRunResult } from '@frontquake/playwright';
+import { type PageExperiment, type PageRunResult, expect, test } from '@frontquake/playwright';
 
 const everyLineOnce: Invariant = {
   name: 'everyLineOnce',

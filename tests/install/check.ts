@@ -5,14 +5,14 @@
  */
 import { spawnSync } from 'node:child_process';
 import {
-  cpSync,
-  existsSync,
-  mkdirSync,
+  writeFileSync,
+  readFileSync,
   mkdtempSync,
   readdirSync,
-  readFileSync,
+  existsSync,
+  mkdirSync,
+  cpSync,
   rmSync,
-  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

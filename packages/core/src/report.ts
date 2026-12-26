@@ -1,7 +1,7 @@
 import { stableStringify } from './json.js';
-import { field, formatTimeline, namesOf } from './timeline.js';
+import { formatTimeline, namesOf, field } from './timeline.js';
 import type { TraceComparison } from './trace.js';
-import type { FaultId, PlannedOp, RunResult, TraceEvent } from './types.js';
+import type { TraceEvent, PlannedOp, RunResult, FaultId } from './types.js';
 
 const TIMELINE_LINES = 20;
 const UNHEARD_EVENTS = 3;

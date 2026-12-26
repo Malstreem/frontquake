@@ -1,7 +1,7 @@
 import { matchesLink } from '../faults.js';
-import type { EndpointId, EndpointRecord, MessageId, NodeId, SendRecord } from '../protocol.js';
+import type { EndpointRecord, EndpointId, SendRecord, MessageId, NodeId } from '../protocol.js';
 import type { FaultRule } from '../types.js';
-import type { ActionOf, Circumstances, DeliveryStep, Finished, RunContext } from './context.js';
+import type { Circumstances, DeliveryStep, RunContext, ActionOf, Finished } from './context.js';
 
 /** Messages from one node to one endpoint. */
 interface Lane {

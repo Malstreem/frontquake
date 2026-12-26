@@ -1,6 +1,6 @@
 import type { BrowserContext } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { expect, openNode, serve, START_DATE_MS as START, step, test, type Node } from './pages.js';
+import { START_DATE_MS as START, type Node, openNode, expect, serve, step, test } from './pages.js';
 
 async function open(context: BrowserContext, files: Record<string, string> = {}): Promise<Node> {
   await serve(context, files);

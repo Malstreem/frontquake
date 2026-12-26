@@ -1,4 +1,4 @@
-import type { Circumstances, Finished, Origin, RunContext, Step } from './engine/context.js';
+import type { Circumstances, RunContext, Finished, Origin, Step } from './engine/context.js';
 import { Decisions } from './engine/decisions.js';
 import { Messages } from './engine/messages.js';
 import { Observations } from './engine/observations.js';
@@ -7,27 +7,27 @@ import { describeExperiment, maxStepsOf, planOf } from './engine/plan.js';
 import { Requests } from './engine/requests.js';
 import { Timers } from './engine/timers.js';
 import {
-  PROTOCOL_VERSION,
-  type Json,
-  type NodeAction,
   type NodeEffects,
-  type NodeId,
+  PROTOCOL_VERSION,
+  type NodeAction,
   type OpOutcome,
+  type NodeId,
+  type Json,
 } from './protocol.js';
 import { EventQueue } from './queue.js';
-import { isTabOperation, type TabOperation } from './tabs.js';
+import { type TabOperation, isTabOperation } from './tabs.js';
 import { fingerprint, Recorder } from './trace.js';
 import type {
+  TraceEventType,
   Experiment,
+  RunHistory,
+  RunVerdict,
   Invariant,
+  PlannedOp,
+  RunResult,
+  Violation,
   NodeHost,
   OpRecord,
-  PlannedOp,
-  RunHistory,
-  RunResult,
-  RunVerdict,
-  TraceEventType,
-  Violation,
 } from './types.js';
 
 const DEFAULT_TIMER_MS = 5_000;

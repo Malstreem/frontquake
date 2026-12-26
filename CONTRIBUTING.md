@@ -19,7 +19,7 @@ Run `pnpm build` first, then any of these:
 | `pnpm check:architecture` | Checks the boundaries between packages, and that the public API is [what was agreed](docs/architecture/DECISIONS.md#d13-what-the-api-promises) |
 | `pnpm check:docs` | Checks the links between the documents |
 | `pnpm check:install` | Checks that the packages work for a new user. Needs the internet, so `pnpm test` leaves it out |
-| `pnpm typecheck`, `pnpm lint` | Check types and code style |
+| `pnpm typecheck`, `pnpm lint` | Check types and code style. `pnpm lint --fix` also sorts imported names, longest first |
 | `pnpm format` | Formats the code |
 
 CI runs all of these for every pull request, and the test suites also on Windows.

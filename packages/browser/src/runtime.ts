@@ -1,16 +1,16 @@
 import {
-  BOOT_STEP,
-  LOAD_PATH,
-  LOADED_ALL,
-  PROTOCOL_VERSION,
-  type EndpointId,
-  type MessageId,
-  type NodeAction,
+  type RuntimeConfig,
   type NodeEffects,
   type NodeRuntime,
+  PROTOCOL_VERSION,
+  type EndpointId,
+  type NodeAction,
+  type MessageId,
   type RequestId,
-  type RuntimeConfig,
   type TimerId,
+  LOADED_ALL,
+  BOOT_STEP,
+  LOAD_PATH,
 } from '@frontquake/core/protocol';
 import { Apps } from './apps.js';
 import type { ChannelContext, Endpoint } from './channel.js';

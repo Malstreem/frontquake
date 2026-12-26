@@ -1,5 +1,5 @@
 import type { NodeEffects } from '@frontquake/core/protocol';
-import { expect, logged, openNode, runCase, type Cases, type Node } from './pages.js';
+import { type Cases, type Node, openNode, runCase, expect, logged } from './pages.js';
 import { test } from './server.js';
 
 type Watch = (name: string, xhr: XMLHttpRequest, log: (...values: unknown[]) => void) => void;

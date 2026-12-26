@@ -1,18 +1,18 @@
 import { snapshot } from './json.js';
 import { requireNoTabOperations } from './tabs.js';
 import type {
-  EndpointId,
   EndpointRecord,
-  EventId,
-  Json,
-  MessageId,
-  NodeAction,
   NodeEffects,
-  NodeId,
+  EndpointId,
+  NodeAction,
+  MessageId,
   RequestId,
+  EventId,
   TimerId,
+  NodeId,
+  Json,
 } from './protocol.js';
-import type { NodeHost, TransportGuarantees } from './types.js';
+import type { TransportGuarantees, NodeHost } from './types.js';
 
 export interface MemoryChannel {
   /** Throws if the channel is closed, like `BroadcastChannel`. */

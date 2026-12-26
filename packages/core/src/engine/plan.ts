@@ -1,6 +1,6 @@
 import { snapshot } from '../json.js';
 import { patternSource } from '../pattern.js';
-import type { Json, NodeId } from '../protocol.js';
+import type { NodeId, Json } from '../protocol.js';
 import { createRng } from '../rng.js';
 import type { Experiment, PlannedOp } from '../types.js';
 import { ONLY_ONCE } from './requests.js';
