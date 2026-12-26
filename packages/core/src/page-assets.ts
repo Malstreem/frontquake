@@ -65,13 +65,11 @@ aside button:hover { text-decoration: underline }
 `;
 
 export const SCRIPT = `
-const { events, lanes, texts, rows } = JSON.parse(document.getElementById('data').textContent);
+const { events, lanes, names, rows } = JSON.parse(document.getElementById('data').textContent);
 const panel = document.querySelector('aside');
 const all = (selector) => [...document.querySelectorAll(selector)];
 const buttons = all('.story button');
-const textOf = new Map(rows.map((seq, i) => [seq, texts[i]]));
-const whoOf = (event) => event.type === 'request.handled' || event.type === 'server.changed' ? 'server' : event.node;
-const nameOf = (event) => [whoOf(event), textOf.get(event.seq)].filter(Boolean).join(' ');
+const nameOf = new Map(rows.map((seq, i) => [seq, names[i]]));
 
 const add = (tag, text, parent = panel) => {
   const element = document.createElement(tag);
@@ -100,7 +98,7 @@ const statesAt = (seq) => {
 
 const pick = (seq, block) => {
   const event = events[seq];
-  const reasons = reasonsFor(event).filter((reason) => textOf.has(reason.seq));
+  const reasons = reasonsFor(event).filter((reason) => nameOf.has(reason.seq));
   const why = new Set([seq, ...reasons.map((reason) => reason.seq)]);
   for (const button of buttons) {
     const isPicked = Number(button.dataset.seq) === seq;
@@ -113,12 +111,12 @@ const pick = (seq, block) => {
   }
 
   panel.replaceChildren();
-  add('h2', nameOf(event));
+  add('h2', nameOf.get(seq));
   add('p', 'Event #' + seq + ' at ' + event.atMs + 'ms');
   if (reasons.length > 0) {
     add('h3', 'What led to this');
     for (const reason of reasons) {
-      add('button', reason.atMs + 'ms ' + nameOf(reason)).onclick = () => pick(reason.seq, 'nearest');
+      add('button', reason.atMs + 'ms ' + nameOf.get(reason.seq)).onclick = () => pick(reason.seq, 'nearest');
     }
   }
   const states = statesAt(seq);

@@ -240,6 +240,7 @@ The source is the reference, so it is not repeated here:
 |---|---|
 | [`protocol.ts`](../../packages/core/src/protocol.ts) | What nodes report: ids, sends, endpoints, `NodeEffects`, operation outcomes |
 | [`types.ts`](../../packages/core/src/types.ts) | `Experiment`, `FaultPolicy`, `NodeHost`, `Invariant`, `RunResult`, `Trace` |
+| [`events.ts`](../../packages/core/src/events.ts) | For each type of event in a trace: what is recorded, and how the reports describe it. A new type does not compile without an entry |
 
 Building M1 changed the contracts first proposed here:
 

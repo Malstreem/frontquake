@@ -8,6 +8,7 @@ import type {
   NodeId,
 } from '../protocol.js';
 import type { TraceEventType, RequestLeg, PlannedOp, NodeHost } from '../types.js';
+import type { EventData } from '../events.js';
 import type { Decisions } from './decisions.js';
 
 /** Where an event in the trace comes from. */
@@ -24,7 +25,7 @@ export interface RunContext {
   /** Virtual time of the current step. */
   readonly nowMs: number;
   /** Adds an event to the trace and returns its `seq`. */
-  record(type: TraceEventType, data: unknown, origin?: Origin): number;
+  record<Type extends TraceEventType>(type: Type, data: EventData[Type], origin?: Origin): number;
   schedule(dueMs: number, step: Step): void;
   /** Takes in what nodes did, which can concern any part. */
   apply(effects: NodeEffects, cause: number): void;

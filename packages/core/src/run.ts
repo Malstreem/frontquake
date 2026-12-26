@@ -6,6 +6,7 @@ import { PageEvents } from './engine/page-events.js';
 import { describeExperiment, maxStepsOf, planOf } from './engine/plan.js';
 import { Requests } from './engine/requests.js';
 import { Timers } from './engine/timers.js';
+import type { EventData, Phase } from './events.js';
 import {
   type NodeEffects,
   PROTOCOL_VERSION,
@@ -130,7 +131,7 @@ class Run implements RunContext {
     return this.#nowMs;
   }
 
-  record(type: TraceEventType, data: unknown, origin?: Origin): number {
+  record<Type extends TraceEventType>(type: Type, data: EventData[Type], origin?: Origin): number {
     return this.#recorder.record(type, this.#nowMs, data, origin);
   }
 
@@ -410,7 +411,7 @@ class Run implements RunContext {
     return held;
   }
 
-  #enter(phase: string): void {
+  #enter(phase: Phase): void {
     this.record('phase.entered', { phase });
   }
 

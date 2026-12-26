@@ -1,31 +1,14 @@
+import { descriptionOf } from './events.js';
 import { SCRIPT, STYLE } from './page-assets.js';
 import { describeOverview, describeRest } from './report.js';
 import { type Line, tellStory, namesOf, SERVER, field } from './timeline.js';
-import type { TraceEventType, TraceEvent, RunResult, Trace } from './types.js';
+import type { TraceEvent, RunResult, Trace } from './types.js';
 
 const ROW = 26;
 const TIME = 76;
 const WIDE_LANE = 80;
 const NARROW_LANE = 56;
 const MAX_WIDE_LANES = 6;
-
-/** What sets off an arrow, and what ends one. */
-const DEPARTURES: readonly TraceEventType[] = [
-  'message.sent',
-  'message.stray',
-  'event.sent',
-  'request.sent',
-  'request.handled',
-];
-const ARRIVALS: readonly TraceEventType[] = [
-  'message.received',
-  'message.dropped',
-  'message.undeliverable',
-  'event.received',
-  'request.handled',
-  'request.answered',
-  'request.failed',
-];
 
 /**
  * A page that shows what happened in a run: a lane for each tab and the server, and arrows for
@@ -83,7 +66,7 @@ ${lines.map((line, i) => row(events, line, lines[i - 1])).join('\n')}
 </section>
 <aside aria-live="polite"></aside>
 </main>
-<script type="application/json" id="data">${embed({ events, lanes, texts: lines.map(({ text }) => text), rows: lines.map(({ event }) => event.seq) })}</script>
+<script type="application/json" id="data">${embed({ events, lanes, names: lines.map(({ who, text }) => (who ? `${who} ${text}` : text)), rows: lines.map(({ event }) => event.seq) })}</script>
 <script>${SCRIPT}</script>
 </body>
 </html>
@@ -109,7 +92,7 @@ function row(events: readonly TraceEvent[], { event, who, text }: Line, previous
 
 /** Whether a fault decided how or when this happened. */
 function isFaulty(events: readonly TraceEvent[], event: TraceEvent): boolean {
-  const decided = ARRIVALS.includes(event.type) ? causeOf(events, event) : undefined;
+  const decided = descriptionOf(event).arrives ? causeOf(events, event) : undefined;
   return [event, decided].some((e) => {
     const rules = e && (field(e, 'by') as readonly string[] | undefined);
     return rules !== undefined && rules.length > 0;
@@ -148,7 +131,8 @@ function drawLanes(
 
   const places = new Map(lines.map(({ event, who }) => [event.seq, who]));
   for (const { event, who } of lines) {
-    if (!ARRIVALS.includes(event.type)) continue;
+    const { arrives } = descriptionOf(event);
+    if (!arrives) continue;
     const from = departureOf(events, event);
     const sender = from && places.get(from.seq);
     if (!from || sender === undefined || sender === who) {
@@ -156,9 +140,7 @@ function drawLanes(
       if (from && event.type === 'request.failed') shapes.push(lostRequest(from, event));
       continue;
     }
-    const lost = ['message.dropped', 'message.undeliverable', 'request.failed'].includes(
-      event.type,
-    );
+    const lost = arrives === 'never';
     const kind = event.type.split('.')[0]!;
     const [x1, y1] = [xOf(sender), rows.get(from.seq)!];
     // What is lost stops on its way.
@@ -205,7 +187,7 @@ function drawLanes(
 /** The nearest earlier event that sent something. */
 function departureOf(events: readonly TraceEvent[], event: TraceEvent): TraceEvent | undefined {
   let cause = causeOf(events, event);
-  while (cause && !DEPARTURES.includes(cause.type)) cause = causeOf(events, cause);
+  while (cause && !descriptionOf(cause).departs) cause = causeOf(events, cause);
   return cause;
 }
 
