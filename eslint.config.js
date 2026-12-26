@@ -57,6 +57,14 @@ export default tseslint.config(
     rules: allowImports('$', 'The protocol is bundled into every page, so it imports nothing.'),
   },
   {
+    files: ['packages/core/src/engine/**'],
+    ignores: ['**/context.ts', '**/plan.ts'],
+    rules: allowImports(
+      '\\.\\./(?!run\\.js)|\\./(context|require)\\.js$',
+      'Each part of the engine looks after one thing. Only run.ts knows them all.',
+    ),
+  },
+  {
     files: ['packages/browser/src/**'],
     rules: allowImports(
       '\\.|@frontquake/core/protocol$',

@@ -97,12 +97,15 @@ describe('lint rules', () => {
 
   const core = 'packages/core/src/example.ts';
   const protocol = 'packages/core/src/protocol.ts';
+  const part = 'packages/core/src/engine/example.ts';
   const browser = 'packages/browser/src/example.ts';
   const playwright = 'packages/playwright/src/example.ts';
   const example = 'examples/multi-tab-counter/src/example.ts';
 
   it.each([
     [core, './rng.js'],
+    [part, './context.js'],
+    [part, '../faults.js'],
     [browser, './preview.js'],
     [browser, '@frontquake/core/protocol'],
     [playwright, './host.js'],
@@ -122,6 +125,9 @@ describe('lint rules', () => {
     [core, '@playwright/test'],
     [core, 'react'],
     [core, '../../browser/src/runtime.js'],
+    [part, './timers.js'],
+    [part, '../run.js'],
+    [part, 'node:fs'],
     [protocol, './rng.js'],
     [protocol, 'react'],
     [browser, '@frontquake/core'],

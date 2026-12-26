@@ -16,10 +16,17 @@ export class Recorder {
     type: TraceEventType,
     atMs: number,
     data: unknown,
-    origin: { readonly node?: NodeId; readonly cause?: number } = {},
+    { node, cause }: { readonly node?: NodeId; readonly cause?: number | undefined } = {},
   ): number {
     const seq = this.events.length;
-    this.events.push({ seq, atMs, ...origin, type, data: snapshot(data) });
+    this.events.push({
+      seq,
+      atMs,
+      ...(node !== undefined && { node }),
+      ...(cause !== undefined && { cause }),
+      type,
+      data: snapshot(data),
+    });
     return seq;
   }
 
