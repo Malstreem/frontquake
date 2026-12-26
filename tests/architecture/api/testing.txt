@@ -30,6 +30,7 @@ export interface MemoryNodeContext {
     emit(name: string, detail?: Json): void;
     listen(name: string, listener: (detail: Json) => void): () => void;
     request(request: MemoryRequest, onAnswer: (answer: MemoryAnswer) => void, onError?: () => void): MemoryPendingRequest;
+    loadFile(url: string, onLoaded: () => void, onFailed?: () => void): void;
     defer(work: () => void): void;
 }
 

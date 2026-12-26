@@ -42,11 +42,13 @@ export function describeOverview(result: RunResult): string[] {
   const count = (type: TraceEvent['type']) => trace.events.filter((e) => e.type === type).length;
   const fired = count('timer.fired');
   const [requests, lost] = [count('request.sent'), count('request.dropped')];
+  const [files, failed] = [count('file.asked'), count('file.dropped')];
   return [
     `  ${namesOf(trace).length} nodes, ${count('op.invoked')} operations, ${count('message.received')} deliveries, ` +
       `${count('message.dropped')} drops, ${count('message.duplicated')} duplications` +
       (fired > 0 ? `, ${fired} timers fired` : '') +
-      (requests > 0 ? `, ${requests} requests (${lost} lost)` : ''),
+      (requests > 0 ? `, ${requests} requests (${lost} lost)` : '') +
+      (files > 0 ? `, ${files} files (${failed} lost)` : ''),
     ...describePart(result),
   ];
 }

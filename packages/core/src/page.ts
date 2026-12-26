@@ -136,8 +136,10 @@ function drawLanes(
     const from = departureOf(events, event);
     const sender = from && places.get(from.seq);
     if (!from || sender === undefined || sender === who) {
-      // An app can lose a request that never reached the server.
-      if (from && event.type === 'request.failed') shapes.push(lostRequest(from, event));
+      // An app can lose a request that never reached the server, or a file that it asked for.
+      if (from && ['request.failed', 'file.failed'].includes(event.type)) {
+        shapes.push(lostRequest(from, event));
+      }
       continue;
     }
     const lost = arrives === 'never';

@@ -10,6 +10,7 @@ export type MessageId = string;
 export type TimerId = string;
 export type EventId = string;
 export type RequestId = string;
+export type FileId = string;
 
 export type Json =
   null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json };
@@ -52,6 +53,14 @@ export interface RequestRecord {
   readonly url: string;
 }
 
+/** A script that a page wants to load. It waits until the coordinator lets it arrive. */
+export interface FileRecord {
+  readonly id: FileId;
+  /** The app that it belongs to. */
+  readonly node: NodeId;
+  readonly url: string;
+}
+
 export type NodeAction = {
   /** The action did not result from the step being run, so its timing is uncontrolled. */
   readonly stray?: boolean;
@@ -80,6 +89,8 @@ export type NodeAction = {
     }
   /** Reported only for a request that the app was still waiting for. */
   | { readonly type: 'request-abort'; readonly request: RequestId }
+  /** Reported by the host and not by the page, and only if the run controls files. */
+  | { readonly type: 'file'; readonly file: FileRecord }
   /** An uncaught application error. */
   | { readonly type: 'error'; readonly node: NodeId; readonly message: string }
   /** Something the framework can see but not control, such as a worker. */

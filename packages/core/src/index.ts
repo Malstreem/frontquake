@@ -10,6 +10,7 @@ export type {
   FaultPolicy,
   FaultRule,
   FaultVerdict,
+  FileRule,
   Invariant,
   Link,
   NetworkRule,

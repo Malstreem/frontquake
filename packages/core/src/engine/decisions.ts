@@ -14,7 +14,7 @@ export class Decisions {
   }
 
   decide<Rule extends Pick<FaultRule, 'policy' | 'window'>>(
-    group: 'messages' | 'network',
+    group: 'messages' | 'network' | 'files',
     rules: readonly Rule[],
     laneId: string,
     context: FaultContext,

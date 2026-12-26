@@ -9,6 +9,7 @@ import type {
   RequestId,
   EventId,
   TimerId,
+  FileId,
   NodeId,
   Json,
 } from './protocol.js';
@@ -71,6 +72,11 @@ export interface MemoryNodeContext {
     onAnswer: (answer: MemoryAnswer) => void,
     onError?: () => void,
   ): MemoryPendingRequest;
+  /**
+   * Like `import()`: asks for a script, and runs `onLoaded` in its place. The experiment's `files`
+   * decide when it arrives. Without them, that is at the end of the same step.
+   */
+  loadFile(url: string, onLoaded: () => void, onFailed?: () => void): void;
   /** Runs work outside any step, as a source that is not controlled would. */
   defer(work: () => void): void;
 }
@@ -107,6 +113,15 @@ interface Endpoint extends EndpointRecord {
   readonly inbox: Map<MessageId, Json>;
 }
 
+interface WaitingFile {
+  readonly node: NodeId;
+  readonly onLoaded: () => void;
+  readonly onFailed: () => void;
+}
+
+const unhandledFile = (): void => {
+  throw new Error('Nothing handles the failed file');
+};
 const unhandled = (): void => {
   throw new Error('Nothing handles the failed request');
 };
@@ -140,6 +155,9 @@ export function createMemoryHost(
   const counters = new Map<string, number>();
   const timers = new Map<TimerId, { readonly node: NodeId; readonly work: () => void }>();
   const requests = new Map<RequestId, OpenRequest>();
+  const files = new Map<FileId, WaitingFile>();
+  /** Whether files wait for the coordinator. */
+  let controlsFiles = false;
   const listeners = new Set<Listener>();
   const deferred: { readonly node: NodeId; readonly work: () => void }[] = [];
   let now = 0;
@@ -163,10 +181,25 @@ export function createMemoryHost(
   const step = <T>(work: () => T): { result?: T; error?: string; effects: NodeEffects } => {
     const effects: NodeAction[] = [];
     actions = effects;
+    let outcome: { result?: T; error?: string };
     try {
-      return { result: work(), effects };
+      outcome = { result: work() };
     } catch (error) {
-      return { error: String(error), effects };
+      outcome = { error: String(error) };
+    }
+    if (!controlsFiles) loadAll();
+    return { ...outcome, effects };
+  };
+
+  /** Loads what is asked for, and what that asks for. */
+  const loadAll = (): void => {
+    for (const [id, { node, onLoaded }] of files) {
+      files.delete(id);
+      try {
+        onLoaded();
+      } catch (error) {
+        act({ type: 'error', node, message: String(error) });
+      }
     }
   };
 
@@ -226,6 +259,24 @@ export function createMemoryHost(
     };
   };
 
+  const loadFile = (
+    node: NodeId,
+    url: string,
+    onLoaded: () => void,
+    onFailed: () => void,
+  ): void => {
+    const id = nextId(node, 'f');
+    files.set(id, { node, onLoaded, onFailed });
+    if (controlsFiles) act({ type: 'file', file: { id, node, url } });
+  };
+
+  const takeFile = (id: FileId): WaitingFile => {
+    const file = files.get(id);
+    if (!file) throw new Error(`${id} is not waiting`);
+    files.delete(id);
+    return file;
+  };
+
   const openRequest = (id: RequestId): OpenRequest => {
     const request = requests.get(id);
     if (!request) throw new Error(`${id} is not waiting`);
@@ -280,6 +331,8 @@ export function createMemoryHost(
       listen: (name, listener) => listen(node, name, listener),
       request: (request, onAnswer, onError = unhandled) =>
         sendRequest(node, request, onAnswer, onError),
+      loadFile: (url, onLoaded, onFailed = unhandledFile) =>
+        loadFile(node, url, onLoaded, onFailed),
       defer: (work) => deferred.push({ node, work }),
     };
     const created = createApp(context);
@@ -309,6 +362,7 @@ export function createMemoryHost(
     for (const listener of [...listeners]) if (listener.node === node) listeners.delete(listener);
     for (const [id, timer] of [...timers]) if (timer.node === node) timers.delete(id);
     for (const [id, request] of [...requests]) if (request.node === node) requests.delete(id);
+    for (const [id, file] of [...files]) if (file.node === node) files.delete(id);
     deferred.splice(0, Infinity, ...deferred.filter((work) => work.node !== node));
   };
 
@@ -318,8 +372,9 @@ export function createMemoryHost(
     get heldCount() {
       return [...endpoints.values()].reduce((sum, { inbox }) => sum + inbox.size, 0);
     },
-    async start(node, { loadLater, nowMs, life }) {
+    async start(node, { loadLater, controlFiles = false, nowMs, life }) {
       now = nowMs;
+      controlsFiles = controlFiles;
       started.add(node);
       lives.set(node, life === 1 ? '' : `${life}.`);
       if (!sessions.has(node)) sessions.set(node, createStorage());
@@ -393,6 +448,18 @@ export function createMemoryHost(
       const { node, onError } = openRequest(id);
       requests.delete(id);
       const { effects, error } = step(onError);
+      return [...effects, ...uncaught(node, error)];
+    },
+    async loadFile(id, nowMs) {
+      now = nowMs;
+      const { node, onLoaded } = takeFile(id);
+      const { effects, error } = step(onLoaded);
+      return [...effects, ...uncaught(node, error)];
+    },
+    async failFile(id, nowMs) {
+      now = nowMs;
+      const { node, onFailed } = takeFile(id);
+      const { effects, error } = step(onFailed);
       return [...effects, ...uncaught(node, error)];
     },
     async discard(to, msgId) {
