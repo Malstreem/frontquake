@@ -15,7 +15,7 @@ Run `pnpm build` first, then any of these:
 | Command | What it does |
 |---|---|
 | `pnpm test` | Runs every test suite |
-| `pnpm --filter @frontquake/core test` | Runs one suite. The others are `@frontquake/browser`, `@frontquake/playwright` and `@frontquake-tests/integration` |
+| `pnpm --filter @frontquake/core test` | Runs one suite. The others are `@frontquake/browser`, `@frontquake/playwright`, `@frontquake-tests/integration` and `@frontquake-examples/federated-shop` |
 | `pnpm check:architecture` | Checks the boundaries between packages, and that the public API is [what was agreed](docs/architecture/DECISIONS.md#d13-what-the-api-promises) |
 | `pnpm check:docs` | Checks the links between the documents |
 | `pnpm check:install` | Checks that the packages work for a new user. Needs the internet, so `pnpm test` leaves it out |
@@ -40,7 +40,7 @@ To rerun the evidence scripts: `variants.mjs` needs only Node.js. `shrinking.mjs
 | `examples/multi-tab-counter` | Counter app in three variants, two of them broken on purpose |
 | `examples/shared-draft` | Draft that saves after a pause, in one broken and one correct version |
 | `examples/order-form` | Order form that tries again without an answer, even after a crash, in four versions, one of them correct in every case |
-| `examples/federated-shop` | Shop made of three apps on one page, in one broken and one correct version |
+| `examples/federated-shop` | Shop made of three apps on one page, in one broken and one correct version, with [checks to copy](examples/federated-shop/README.md) |
 | `tests/integration` | Experiments on real browser pages |
 | `tests/architecture` | Guards for the boundaries between packages and for the public API |
 | `tests/docs` | Check that links between the documents work |

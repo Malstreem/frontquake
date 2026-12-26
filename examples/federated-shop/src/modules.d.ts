@@ -1,3 +1,8 @@
 declare module '*.html';
-declare module 'catalogue/app';
-declare module 'cart/app';
+declare module '*.css';
+declare module 'catalogue/app' {
+  export const mount: import('./contract').App['mount'];
+}
+declare module 'cart/app' {
+  export const mount: import('./contract').App['mount'];
+}

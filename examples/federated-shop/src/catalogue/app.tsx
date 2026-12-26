@@ -1,26 +1,36 @@
 import { createRoot } from 'react-dom/client';
+import { announce, hear, type App } from '../contract';
 
 const PRODUCTS = ['Tea', 'Coffee', 'Cocoa'];
-const variant = new URLSearchParams(location.search).get('variant') ?? 'resend';
-const added: string[] = [];
 
-const send = (name: string) => window.dispatchEvent(new CustomEvent('cart:add', { detail: name }));
-
-function add(name: string) {
-  added.push(name);
-  send(name);
-}
-
-// In the variant `once` this is missing. It is broken: an item is lost if the cart has not
-// loaded yet, because nobody hears the event.
-if (variant === 'resend') window.addEventListener('cart:ready', () => added.forEach(send));
-
-function Catalogue() {
+function Catalogue({ onAdd }: { readonly onAdd: (name: string) => void }) {
   return PRODUCTS.map((name) => (
-    <button key={name} onClick={() => add(name)}>
+    <button key={name} className="button" onClick={() => onAdd(name)}>
       Add {name}
     </button>
   ));
 }
 
-createRoot(document.querySelector('#catalogue')!).render(<Catalogue />);
+export const mount: App['mount'] = (element) => {
+  const variant = new URLSearchParams(location.search).get('variant') ?? 'resend';
+  const added: string[] = [];
+  const send = (name: string) => announce('cart:add', name);
+
+  // In the variant `once` this is missing. It is broken: an item is lost if the cart has not
+  // loaded yet, because nobody hears the event.
+  const stop = variant === 'resend' ? hear('cart:ready', () => added.forEach(send)) : undefined;
+
+  const root = createRoot(element);
+  root.render(
+    <Catalogue
+      onAdd={(name) => {
+        added.push(name);
+        send(name);
+      }}
+    />,
+  );
+  return () => {
+    stop?.();
+    root.unmount();
+  };
+};

@@ -1,0 +1,11 @@
+/* The look that all apps share. An app uses these classes instead of styles of its own. */
+.button {
+  padding: 6px 12px;
+  border: 1px solid #1f5fbf;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f5fbf;
+  font:
+    600 14px/1.4 system-ui,
+    sans-serif;
+}

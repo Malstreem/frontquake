@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { announce, hear, type App } from '../contract';
 
 function Cart() {
   const [items, setItems] = useState<readonly string[]>([]);
 
   useEffect(() => {
-    const receive = ({ detail: name }: CustomEvent<string>) => setItems((old) => [...old, name]);
-    window.addEventListener('cart:add', receive);
-    window.dispatchEvent(new CustomEvent('cart:ready'));
-    return () => window.removeEventListener('cart:add', receive);
+    const stop = hear('cart:add', (name) => setItems((old) => [...old, name]));
+    announce('cart:ready', null);
+    return stop;
   }, []);
 
   return (
@@ -23,4 +23,8 @@ function Cart() {
   );
 }
 
-createRoot(document.querySelector('#cart')!).render(<Cart />);
+export const mount: App['mount'] = (element) => {
+  const root = createRoot(element);
+  root.render(<Cart />);
+  return () => root.unmount();
+};
