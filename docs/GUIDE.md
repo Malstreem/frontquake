@@ -50,6 +50,7 @@ How to describe an experiment, read its result, and test different kinds of apps
 | `workload` | Lists which operation runs on which node, and when. `atMs` is virtual time |
 | `faults` | Rules applied to each message, in order. `match` limits a rule to a sender (`from`), receiver (`to`) or `channel`, and `window` to a period of virtual time |
 | `network` | Faults for [requests to a server](#apps-that-talk-to-a-server), and URLs to leave alone |
+| `files` | Faults for [the scripts of apps](#when-app-files-are-slow-or-fail). Only with `apps` |
 | `settle` | Once the workload is done, faults stop and this operation runs on every node, `rounds` times. It gives the app a fair chance to recover before `final` invariants are checked |
 | `timers` | How long timers keep firing: `runForMs` after the last operation (default 5,000) and `settleForMs` after settling (default 5,000), in virtual time |
 | `startDate` | What the pages' clock shows at the start. Default 1 January 2025, so that replays match |
@@ -234,7 +235,7 @@ workload: (rng) => [
 - **`load`** is a built-in operation. Apps that the workload does not load come at the start, in the order of `nodes`.
 - **`ready`**, next to `code`, can wait until the app is usable. By default, a quiet page is enough.
 - **`optional: true`**, also next to `code`, is for an app that not every run opens, such as the page behind a login link. Without it, a run that never asks for the app is an error, because the pattern in `code` is probably wrong.
-- **To test an app that is down**, block its files in `prepareContext`, for example with `context.route('**/cart/*.js', (route) => route.abort())`.
+- **To test an app that is down for the whole run**, block its files in `prepareContext`, for example with `context.route('**/cart/*.js', (route) => route.abort())`.
 - **`events`** lists the DOM events to record. The browser delivers them as always, since a real page never delays or loses one.
 - An app that has not loaded yet has the state `null`, and operations on it fail.
 
@@ -254,6 +255,93 @@ FAILED  shop once  seed=1
 In the other variant, the catalogue sends its items again when the cart says that it is ready, so the load order no longer matters. The [experiments](../tests/integration/shop.spec.ts) cover both. The shop also has [checks to copy](../examples/federated-shop/README.md) for problems that do not depend on timing, such as memory leaks or two copies of React.
 
 An unheard event does not fail a run by itself, because some events are optional. Write an invariant for what must hold.
+
+### When app files are slow or fail
+
+Each app loads files of its own, and any of them can be late or lost. With `files`, the seed decides that for every script:
+
+```ts
+files: {
+  faults: [
+    { policy: delay({ minMs: 0, maxMs: 1000 }) },
+    { policy: drop({ probability: 0.2 }), match: { url: '**/cart/*.js' } },
+  ],
+},
+```
+
+- **`match`** can name a `url`, or a `node` for all files that match the `code` of that app.
+- **A lost file fails** when it would have arrived. If the page asks for it again, the rules decide again.
+- **An app whose files are missing** is not loaded, so its state is `null`. To check what the user sees, let the shell's `observe` read the page.
+- **Files that the page opens with always arrive**, such as the script of the shell. Faults start after that.
+- **With `ready`**, leave `remoteEntry.js` out of `code`. It arrives before the app itself does.
+
+The shop has a shell that loads each app once, and a lost file leaves a hole in the page:
+
+```text
+FAILED  shop, shell once  seed=0
+  3 nodes, 0 operations, 0 deliveries, 0 drops, 0 duplications, 5 files (1 lost)
+
+  Shrunk in 6 runs: operations 0 → 0, faults 5 → 1.
+  Operations: none
+  Faults:     files/1:drop/catalogue/0
+
+  everyAppShows: missing on the page: catalogue
+```
+
+The other shell tells the user and tries again. That takes more than a loop around `import()`:
+
+- **Webpack never asks again for a `remoteEntry.js` that failed.** The shop [loads it by hand](../examples/federated-shop/src/shell/load.ts), with a fresh one for each attempt.
+- **A shared library that failed can stay broken.** Here the shell brings React, so no app waits for a library from another one.
+- **A module that fails while it runs stays failed** in the browser. This also affects a native `import()` of a module that awaits a lost file at its top level.
+- **An element with `id="cart"` is also the variable `window.cart`**, and webpack takes it for the loaded app. Give the element another name.
+
+### Deploying during a run
+
+A deploy changes files while people have the page open. An operation can do that at a moment the seed decides, and a route of your test then serves the new version:
+
+```ts
+let isDeployed = false;
+
+const experiment = {
+  // ...
+  files: { faults: [{ policy: delay({ minMs: 0, maxMs: 1000 }) }] },
+  operations: {
+    deploy: async () => {
+      isDeployed = true;
+    },
+  },
+  workload: (rng) => [{ atMs: rng.int(0, 1500), node: 'shell', op: 'deploy' }],
+  prepareContext: async (context) => {
+    isDeployed = false; // every run starts with the old version
+    await context.route('**/cart/*.js', async (route) => {
+      if (!isDeployed) return route.fallback();
+      const file = new URL(route.request().url()).pathname.replace('/cart/', '');
+      const path = `new-build/cart/${file}`;
+      return existsSync(path) ? route.fulfill({ path }) : route.fulfill({ status: 404 });
+    });
+  },
+};
+```
+
+The delays matter. They let the deploy come after the page has read the name of a file, but before it asks for it:
+
+```text
+     #21           shell      loads /cart/remoteEntry.js (shell/f3)
+     #29    440ms  shell      does deploy
+     #31    478ms  cart       loads /cart/cart-app.js (cart/f1), 478ms late (0:delay)
+     #33           shell      throws Unhandled rejection: ChunkLoadError: Loading chunk 79 failed.
+```
+
+"Loads" means that an answer came. Here it was a 404, since the old file is gone. This many of 100 seeds failed:
+
+| Shell | Files slow or lost | Deploy while files are slow |
+|---|---|---|
+| Loads each app once | 67 | 32 |
+| Tries again | 0 | 0 |
+
+The [experiments](../tests/integration/files.spec.ts) cover both, and [FILES.md](architecture/FILES.md) explains the design and its limits.
+
+### Limits of apps
 
 There is one page per run. [MICROFRONTENDS.md](architecture/MICROFRONTENDS.md) explains the design and all limits.
 

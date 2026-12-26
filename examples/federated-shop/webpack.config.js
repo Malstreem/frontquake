@@ -1,12 +1,16 @@
 import webpack from 'webpack';
 
-/** Used by both apps, but loaded once, from whichever app the page picks. */
-const shared = Object.fromEntries(
-  ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client'].map((name) => [
-    name,
-    { singleton: true },
-  ]),
-);
+/**
+ * Used by both apps, but loaded once. The shell brings them along (`eager`), so that no app
+ * depends on a file of another one. The apps keep copies for pages without this shell.
+ */
+const share = (options) =>
+  Object.fromEntries(
+    ['react', 'react/jsx-runtime', 'react-dom', 'react-dom/client'].map((name) => [
+      name,
+      { singleton: true, ...options },
+    ]),
+  );
 
 /** Each app is a build of its own, as if another team deployed it. */
 const app = (name, entry, federation) => ({
@@ -38,17 +42,12 @@ const remote = (name) =>
       filename: 'remoteEntry.js',
       // The name makes the file that holds only this app's code easy to find.
       exposes: { './app': { import: `./src/${name}/app.tsx`, name: `${name}-app` } },
-      shared,
+      shared: share(),
     },
   );
 
 export default [
-  app('shell', './src/shell/main.ts', {
-    remotes: {
-      catalogue: 'catalogue@/catalogue/remoteEntry.js',
-      cart: 'cart@/cart/remoteEntry.js',
-    },
-  }),
+  app('shell', './src/shell/main.ts', { shared: share({ eager: true }) }),
   remote('catalogue'),
   remote('cart'),
 ];

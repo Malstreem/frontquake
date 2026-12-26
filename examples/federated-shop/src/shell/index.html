@@ -8,9 +8,10 @@
   </head>
   <body>
     <h1>Shop</h1>
-    <section id="catalogue"></section>
+    <!-- Not just "cart", because browsers make every id a global variable, as webpack does. -->
+    <section id="catalogue-area"></section>
     <button id="toggle-cart" class="button">Show or hide the cart</button>
-    <section id="cart"></section>
+    <section id="cart-area"></section>
     <script src="/shell/main.js"></script>
   </body>
 </html>

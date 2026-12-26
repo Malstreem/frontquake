@@ -55,5 +55,5 @@ To release a version, set it in all three packages and describe it in the [chang
 
 - [Architecture](docs/architecture/ARCHITECTURE.md): how it works, contracts, build order, open questions
 - [Decisions](docs/architecture/DECISIONS.md): choices, alternatives and trade-offs
-- [Timers](docs/architecture/TIMERS.md), [network requests](docs/architecture/FETCH.md), [microfrontends](docs/architecture/MICROFRONTENDS.md), [tabs that go away](docs/architecture/CRASHES.md) and [shrinking](docs/architecture/SHRINKING.md): how each of them is controlled, and its limits
+- [Timers](docs/architecture/TIMERS.md), [network requests](docs/architecture/FETCH.md), [microfrontends](docs/architecture/MICROFRONTENDS.md), [tabs that go away](docs/architecture/CRASHES.md), [app files](docs/architecture/FILES.md) and [shrinking](docs/architecture/SHRINKING.md): how each of them is controlled, and its limits
 - [MVP](docs/architecture/MVP.md): the first milestone

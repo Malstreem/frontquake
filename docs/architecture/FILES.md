@@ -1,6 +1,6 @@
 # App files that are slow or fail
 
-Status: **approved**. L1 and L2 are built: the option `files` works for nodes in memory and for real pages. The example and the guide are still missing.
+Status: **approved** and implemented. The [guide](../GUIDE.md#when-app-files-are-slow-or-fail) shows how to use it, and the [federated shop](../../examples/federated-shop/src/shell) is a complete example, with [experiments](../../tests/integration/files.spec.ts).
 Read [MICROFRONTENDS.md](MICROFRONTENDS.md) and [FETCH.md](FETCH.md) first. This design joins the two.
 
 ## 1. The problem
@@ -47,7 +47,7 @@ This **already works**, without new features. In a temporary test on the [shop](
 | Replaces the file of the cart | Old cart | New cart next to the old shell and catalogue |
 | Deletes the file of the cart | Works | The run fails with `ChunkLoadError` |
 
-Each of the four gave one trace in 10 of 10 runs. So this design leaves deploys out, and the guide should explain the recipe.
+Each of the four gave one trace in 10 of 10 runs. So this design leaves deploys out, and the [guide](../GUIDE.md#deploying-during-a-run) explains the recipe.
 
 ## 3. Decision: files are like requests
 
@@ -99,11 +99,11 @@ sequenceDiagram
 - **One step for each file, not two.** A request can change the server, so it matters which way was lost. A file cannot.
 - **`load` keeps its meaning:** from then on, an app may load. The rules decide what happens to its files after that.
 - **An app counts as loaded** once one of its files has arrived and no file is waiting that is its own or belongs to nobody. Only then `ready` runs.
-- **An app whose file failed** is not loaded: its state is `null`, and operations on it fail. The same goes if a file that belongs to nobody failed, since the app may need it. An answer such as 404 counts as a failure too. Once an app is loaded, it stays loaded. If the page asks for the file again, that is a new file for the rules, and it can succeed.
+- **An app whose file failed** is not loaded: its state is `null`, and operations on it fail. The same goes if a file that belongs to nobody failed, since the app may need it. An answer such as 404 counts as a failure too. For the app that comes with the page, only the files count that the page asks for while it opens. Once an app is loaded, it stays loaded. If the page asks for the file again, that is a new file for the rules, and it can succeed.
 - **Faults start with the run.** Files that the page asks for while it opens, such as the script of the shell, always arrive at once. To put an app under the rules from its first file, load it with the operation `load`.
 - **Settling** lets every file arrive. A run does not end while one is on its way. An app that never tries again stays broken, and the final invariants show that.
 
-What the report could say, as a sketch:
+What the report says, shortened:
 
 ```text
     #41   1000ms  cart       asks for /cart/remoteEntry.js (cart/f1)
@@ -130,7 +130,8 @@ The public API only grows, so this can be part of any version.
 - **Scripts only.** Stylesheets, images and fonts load as they do today. A stylesheet that fails can keep an app from showing up, so it would come next.
 - **Only what was measured in Chromium.** Other browsers may treat a failed `import()` differently.
 - **One page for each run**, as with `apps` today. Several tabs with several apps are the step after this one.
-- **More steps.** One start of the shop loads 9 files, so a run gets about that many steps more.
+- **More steps.** One start of the shop loads 5 files, so a run gets about that many steps more.
+- **An app can count as loaded too early**, if its first file has arrived and the page has not asked for the next one yet. That happens if `code` includes `remoteEntry.js`.
 - **Files with a hash in their name** make traces differ between builds. That is so today for errors that name a file.
 - **Workers, iframes and service workers** still load files without us.
 
@@ -144,12 +145,25 @@ Each step is one pull request with its own tests.
 | L2. Playwright | Real files, arriving and failing one by one | One seed gives the same trace in 20 of 20 runs, whatever the speed of the server |
 | L3. Example and guide | The shop's shell in two versions: one leaves a hole when an app fails, one tries again. The recipe for deploys | The broken one fails, shrinks and replays, and the correct one passes |
 
-## 7. Decisions to make
+## 7. Decisions
 
-| | Question | Proposal |
+| | Question | Decision |
 |---|---|---|
 | 1 | A fault rule or an operation? | Fault rules. The test need not know each file, and they shrink |
 | 2 | A new option, or part of `network`? | A new option, so that rules that exist today do not change |
 | 3 | Always on, or only with `files`? | Only with `files`. Otherwise all old traces change, and `ready` would run later than today |
 | 4 | Scripts only at first? | Yes. The bugs we saw all came from scripts |
 | 5 | Leave deploys to the test? | Yes. It works today in a few lines, and only the test knows what a new version is |
+
+## 8. What the example taught
+
+Our first "correct" shell called `import()` in a loop. The seeds showed that this is not enough with webpack 5.114:
+
+| What was lost | What happened on the next try | What the shop does |
+|---|---|---|
+| The app's own file | It loads | Nothing special |
+| `remoteEntry.js` | Webpack does not ask for it again | Loads it by hand |
+| A shared library | Webpack hands out a module that is only half ready, or fails for good | The shell brings the libraries |
+| Any file, because of a deploy | The old `remoteEntry.js` asks for a file that is gone | A fresh `remoteEntry.js` for each attempt |
+
+The first 20 seeds were enough to find all of this.

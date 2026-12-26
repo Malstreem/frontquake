@@ -37,7 +37,7 @@ test('buttons look the same in every app', async ({ page }) => {
 test('the check notices an app with a look of its own', async ({ page }) => {
   await page.route('**/shell/design.css', async (route) => {
     const response = await route.fetch();
-    const body = `${await response.text()} #catalogue .button { border-radius: 0 }`;
+    const body = `${await response.text()} #catalogue-area .button { border-radius: 0 }`;
     await route.fulfill({ response, body });
   });
   expect(await looksOfButtons(page)).toEqual([ALL.slice(0, 3), ALL.slice(3)]);
