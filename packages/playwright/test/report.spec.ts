@@ -1,7 +1,7 @@
 import { formatHtmlReport, type Invariant } from '@frontquake/core';
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
-import { expect, test, type PageExperiment } from '../src/index.js';
+import { type PageExperiment, expect, test } from '../src/index.js';
 
 const html = `<!doctype html><title>notes</title><button>Add</button><output></output><script>
   const output = document.querySelector('output');

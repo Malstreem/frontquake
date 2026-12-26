@@ -1,7 +1,7 @@
-import type { NodeId, RequestId } from '@frontquake/core/protocol';
+import type { RequestId, NodeId } from '@frontquake/core/protocol';
 import type { Apps } from './apps.js';
 import { replace } from './replace.js';
-import { isEventStream, type Arrival, type Requests } from './requests.js';
+import { isEventStream, type Requests, type Arrival } from './requests.js';
 import type { Timers } from './timers.js';
 
 export interface XhrContext {

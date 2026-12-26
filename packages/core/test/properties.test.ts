@@ -1,17 +1,17 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-  delay,
-  drop,
-  duplicate,
-  reorder,
-  runExperiment,
+  type TraceEventType,
   type FaultRule,
   type RunResult,
-  type TraceEventType,
+  runExperiment,
+  duplicate,
+  reorder,
+  delay,
+  drop,
 } from '../src/index.js';
 import { createMemoryHost } from '../src/testing.js';
-import { counterExperiment, counters, type Variant } from './counters.js';
+import { counterExperiment, type Variant, counters } from './counters.js';
 
 const probability = fc.double({ min: 0, max: 1, noNaN: true });
 const ms = fc.integer({ min: 0, max: 100 });

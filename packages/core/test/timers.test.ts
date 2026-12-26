@@ -1,26 +1,26 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-  converged,
-  delay,
-  drop,
-  duplicate,
-  formatReport,
-  reorder,
-  runExperiment,
+  type TraceEventType,
   type Experiment,
   type FaultRule,
-  type Json,
   type PlannedOp,
   type RunResult,
-  type TraceEventType,
+  runExperiment,
+  formatReport,
+  converged,
+  duplicate,
+  type Json,
+  reorder,
+  delay,
+  drop,
 } from '../src/index.js';
 import type { NodeHost } from '../src/host.js';
 import {
-  createMemoryHost,
-  type MemoryApp,
   type MemoryNodeContext,
+  createMemoryHost,
   type MemoryTimer,
+  type MemoryApp,
 } from '../src/testing.js';
 import { counterExperiment, noLostIncrements } from './counters.js';
 

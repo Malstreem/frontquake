@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
 
 /** What makes two buttons look the same. Leaves out what depends on the text, such as width. */
 const LOOK = [

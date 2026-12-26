@@ -1,4 +1,4 @@
-import type { EndpointId, MessageId, NodeAction, NodeId } from '@frontquake/core/protocol';
+import type { EndpointId, NodeAction, MessageId, NodeId } from '@frontquake/core/protocol';
 import type { Apps } from './apps.js';
 import { preview } from './preview.js';
 

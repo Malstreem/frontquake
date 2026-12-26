@@ -1,7 +1,7 @@
 import { stableStringify } from './json.js';
 import type { Json } from './protocol.js';
 import { isTabOperation } from './tabs.js';
-import type { Trace, TraceEvent } from './types.js';
+import type { TraceEvent, Trace } from './types.js';
 
 const MAX_VALUE_LENGTH = 140;
 /** Who acts when a request arrives. */

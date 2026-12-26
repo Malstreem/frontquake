@@ -1,14 +1,14 @@
 import type { NodeEffects } from '@frontquake/core/protocol';
 import {
-  expect,
-  logged,
-  openNode,
-  ORIGIN,
-  runCase,
-  serve,
-  test,
   type Cases,
   type Node,
+  openNode,
+  runCase,
+  expect,
+  logged,
+  ORIGIN,
+  serve,
+  test,
 } from './pages.js';
 
 /** Delays are far apart where the order depends on them, so that real timers are reliable. */

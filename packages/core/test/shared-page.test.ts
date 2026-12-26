@@ -1,21 +1,21 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-  formatReport,
-  runExperiment,
+  type TraceEventType,
   type Experiment,
   type Invariant,
-  type Json,
   type PlannedOp,
   type RunResult,
-  type TraceEventType,
+  runExperiment,
+  formatReport,
+  type Json,
 } from '../src/index.js';
 import type { NodeHost } from '../src/host.js';
 import {
-  createMemoryHost,
-  type MemoryApp,
   type MemoryNodeContext,
+  createMemoryHost,
   type MemoryTimer,
+  type MemoryApp,
 } from '../src/testing.js';
 
 type CreateApp = (context: MemoryNodeContext) => MemoryApp;

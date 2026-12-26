@@ -1,8 +1,8 @@
-import { delay, drop, type Invariant } from '@frontquake/core';
-import { readdir, readFile } from 'node:fs/promises';
+import { type Invariant, delay, drop } from '@frontquake/core';
+import { readFile, readdir } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { expect, test, type PageExperiment } from '../src/index.js';
+import { type PageExperiment, expect, test } from '../src/index.js';
 
 /** Counts clicks in all tabs, and never makes up for a lost message. */
 const html = `<!doctype html><title>counter</title><button>Add</button><output>0</output>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { announce, hear, type App } from '../contract';
+import { announce, type App, hear } from '../contract';
 
 function Cart() {
   const [items, setItems] = useState<readonly string[]>([]);

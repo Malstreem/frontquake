@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { decide, matchesLink } from '../src/faults.js';
-import { delay, drop, duplicate, reorder, type FaultPolicy, type FaultRule } from '../src/index.js';
+import { matchesLink, decide } from '../src/faults.js';
+import { type FaultPolicy, type FaultRule, duplicate, reorder, delay, drop } from '../src/index.js';
 import { patternSource } from '../src/pattern.js';
-import { snapshot, stableStringify } from '../src/json.js';
+import { stableStringify, snapshot } from '../src/json.js';
 import { EventQueue } from '../src/queue.js';
 import { createRng } from '../src/rng.js';
 

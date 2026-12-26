@@ -1,15 +1,15 @@
-import { OrderBook, type Order } from '@frontquake-examples/order-form/server';
+import { type Order, OrderBook } from '@frontquake-examples/order-form/server';
 import {
+  type TraceEventType,
+  formatComparison,
+  type NetworkRule,
+  type Invariant,
+  type PlannedOp,
+  formatReport,
   delay,
   drop,
-  formatComparison,
-  formatReport,
-  type Invariant,
-  type NetworkRule,
-  type PlannedOp,
-  type TraceEventType,
 } from '@frontquake/core';
-import { expect, test, type PageExperiment, type PageRunResult } from '@frontquake/playwright';
+import { type PageExperiment, type PageRunResult, expect, test } from '@frontquake/playwright';
 
 const oneOrderPerClick: Invariant = {
   name: 'oneOrderPerClick',

@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { anchorsIn, brokenLinks } from './links.js';
+import { brokenLinks, anchorsIn } from './links.js';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const repository = 'https://github.com/Malstreem/frontquake/blob/main/';

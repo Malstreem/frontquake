@@ -1,15 +1,15 @@
 import {
+  type TraceEventType,
+  formatComparison,
+  type Invariant,
+  type PlannedOp,
+  type Json,
+  isolate,
   delay,
   drop,
-  formatComparison,
-  isolate,
-  type Invariant,
-  type Json,
-  type PlannedOp,
-  type TraceEventType,
 } from '@frontquake/core';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { expect, test, type PageExperiment, type PageRunResult } from '../src/index.js';
+import { type PageExperiment, type PageRunResult, expect, test } from '../src/index.js';
 
 /**
  * Writes lines and saves them after a pause, or when the page is hidden. Shares them with other

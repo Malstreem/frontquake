@@ -1,7 +1,7 @@
-import type { NodeEffects, RuntimeConfig } from '@frontquake/core/protocol';
+import type { RuntimeConfig, NodeEffects } from '@frontquake/core/protocol';
 import type { BrowserContext } from '@playwright/test';
-import { expect, openNode, ORIGIN, serve, step, type Node } from './pages.js';
-import { test, type Server } from './server.js';
+import { type Node, openNode, expect, ORIGIN, serve, step } from './pages.js';
+import { type Server, test } from './server.js';
 
 declare global {
   interface Window {

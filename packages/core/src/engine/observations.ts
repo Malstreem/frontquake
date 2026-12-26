@@ -1,5 +1,5 @@
-import { snapshot, stableStringify } from '../json.js';
-import type { Json, NodeId } from '../protocol.js';
+import { stableStringify, snapshot } from '../json.js';
+import type { NodeId, Json } from '../protocol.js';
 import type { RunContext } from './context.js';
 
 /** The latest known state of every node and of the server. Records each change. */

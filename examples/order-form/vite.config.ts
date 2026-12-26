@@ -1,6 +1,6 @@
 import { text } from 'node:stream/consumers';
-import { defineConfig, type Connect } from 'vite';
-import { OrderBook, type Order } from './server/order-book.js';
+import { type Connect, defineConfig } from 'vite';
+import { type Order, OrderBook } from './server/order-book.js';
 
 /** Serves the API, so that the form also works by hand. */
 function serveOrders({ middlewares }: { middlewares: Connect.Server }): void {

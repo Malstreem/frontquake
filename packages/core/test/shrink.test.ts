@@ -1,27 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import {
-  compareTraces,
-  converged,
-  delay,
-  drop,
-  duplicate,
-  formatReport,
-  reorder,
-  runExperiment,
   shrinkExperiment,
   type Experiment,
   type FaultRule,
   type Invariant,
+  type RunResult,
+  compareTraces,
+  runExperiment,
+  formatReport,
+  converged,
+  duplicate,
   type Json,
   type Only,
-  type RunResult,
+  reorder,
+  delay,
+  drop,
 } from '../src/index.js';
 import { createRng } from '../src/rng.js';
 import {
-  createMemoryHost,
-  type MemoryApp,
   type MemoryNodeContext,
   type MemoryRequest,
+  createMemoryHost,
+  type MemoryApp,
 } from '../src/testing.js';
 import { counterExperiment, counters } from './counters.js';
 

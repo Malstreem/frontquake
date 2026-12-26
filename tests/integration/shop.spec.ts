@@ -1,11 +1,11 @@
 import {
-  assertPassed,
   formatComparison,
-  formatReport,
   type Invariant,
   type PlannedOp,
+  assertPassed,
+  formatReport,
 } from '@frontquake/core';
-import { expect, test, type PageExperiment, type PageRunResult } from '@frontquake/playwright';
+import { type PageExperiment, type PageRunResult, expect, test } from '@frontquake/playwright';
 
 /** An item counts once the catalogue was there to add it. */
 const everyItemInCart: Invariant = {

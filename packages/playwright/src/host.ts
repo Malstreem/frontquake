@@ -1,27 +1,27 @@
-import type { Json, NodeId, OpOutcome, UrlPattern } from '@frontquake/core';
+import type { UrlPattern, OpOutcome, NodeId, Json } from '@frontquake/core';
 import {
-  patternSource,
   requireNoTabOperations,
-  type EndpointId,
-  type NodeEffects,
-  type NodeHost,
   type StartOptions,
+  type NodeEffects,
+  type EndpointId,
+  type NodeHost,
+  patternSource,
 } from '@frontquake/core/host';
 import {
-  BOOT_STEP,
-  PROTOCOL_VERSION,
-  RUNTIME_GLOBAL,
-  type NodeRuntime,
-  type RequestId,
   type RuntimeConfig,
+  type NodeRuntime,
+  PROTOCOL_VERSION,
+  type RequestId,
+  RUNTIME_GLOBAL,
   type TimerId,
+  BOOT_STEP,
 } from '@frontquake/core/protocol';
 import type { BrowserContext, Disposable, Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
-import { describeApps, describeEvents, Loader, type PageApps } from './loader.js';
+import { describeEvents, type PageApps, describeApps, Loader } from './loader.js';
 
 export interface PageHostOptions {
   /**

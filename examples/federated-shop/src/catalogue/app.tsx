@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { announce, hear, type App } from '../contract';
+import { announce, type App, hear } from '../contract';
 
 const PRODUCTS = ['Tea', 'Coffee', 'Cocoa'];
 

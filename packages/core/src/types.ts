@@ -1,12 +1,12 @@
 import type {
-  EndpointId,
-  Json,
-  MessageId,
   NodeEffects,
-  NodeId,
+  EndpointId,
+  MessageId,
   OpOutcome,
   RequestId,
   TimerId,
+  NodeId,
+  Json,
 } from './protocol.js';
 import type { UrlPattern } from './pattern.js';
 

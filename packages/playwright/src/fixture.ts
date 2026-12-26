@@ -1,23 +1,23 @@
 import {
-  assertPassed,
-  compareTraces,
+  type TraceComparison,
+  type ShrinkOptions,
   formatHtmlReport,
-  formatReport,
-  parseTrace,
-  runExperiment,
-  serializeTrace,
   shrinkExperiment,
   type Experiment,
-  type Only,
   type RunResult,
-  type ShrinkOptions,
+  serializeTrace,
+  compareTraces,
+  runExperiment,
+  assertPassed,
+  formatReport,
   type Shrunk,
+  parseTrace,
   type Trace,
-  type TraceComparison,
+  type Only,
 } from '@frontquake/core';
-import { test as base, type BrowserContext } from '@playwright/test';
-import { readFile, writeFile } from 'node:fs/promises';
-import { createPageHost, type PageHostOptions } from './host.js';
+import { type BrowserContext, test as base } from '@playwright/test';
+import { writeFile, readFile } from 'node:fs/promises';
+import { type PageHostOptions, createPageHost } from './host.js';
 
 export interface PageExperiment extends Experiment, PageHostOptions {
   /** Requests by `fetch` and `XMLHttpRequest` are always controlled, also without this option. */

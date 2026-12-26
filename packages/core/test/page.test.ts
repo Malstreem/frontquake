@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  formatHtmlReport,
+  type Experiment,
+  type PlannedOp,
+  runExperiment,
+  type Json,
   delay,
   drop,
-  formatHtmlReport,
-  runExperiment,
-  type Experiment,
-  type Json,
-  type PlannedOp,
 } from '../src/index.js';
-import { createMemoryHost, type MemoryApp, type MemoryNodeContext } from '../src/testing.js';
+import { type MemoryNodeContext, createMemoryHost, type MemoryApp } from '../src/testing.js';
 
 const op = (atMs: number, node: string, name: string, args?: Json): PlannedOp => ({
   atMs,

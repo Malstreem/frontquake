@@ -1,7 +1,7 @@
 import { patternSource, withoutQuery } from '../pattern.js';
-import type { NodeId, RequestId, RequestRecord } from '../protocol.js';
+import type { RequestRecord, RequestId, NodeId } from '../protocol.js';
 import type { NetworkRule, RequestLeg } from '../types.js';
-import type { ActionOf, Circumstances, Finished, RequestStep, RunContext } from './context.js';
+import type { Circumstances, RequestStep, RunContext, ActionOf, Finished } from './context.js';
 
 export const ONLY_ONCE = 'A request cannot be duplicated: browsers never send one twice';
 /** What a request policy sees as the other end of the link. */

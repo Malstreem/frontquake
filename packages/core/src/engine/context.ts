@@ -1,13 +1,13 @@
 import type {
   EndpointRecord,
-  MessageId,
-  NodeAction,
   NodeEffects,
-  NodeId,
+  NodeAction,
+  MessageId,
   RequestId,
   TimerId,
+  NodeId,
 } from '../protocol.js';
-import type { NodeHost, PlannedOp, RequestLeg, TraceEventType } from '../types.js';
+import type { TraceEventType, RequestLeg, PlannedOp, NodeHost } from '../types.js';
 import type { Decisions } from './decisions.js';
 
 /** Where an event in the trace comes from. */

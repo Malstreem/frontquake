@@ -1,29 +1,29 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-  converged,
-  delay,
-  drop,
-  duplicate,
-  formatReport,
-  isolate,
-  reorder,
-  runExperiment,
+  type TraceEventType,
   shrinkExperiment,
   type Experiment,
   type FaultRule,
   type Invariant,
-  type Json,
   type PlannedOp,
   type RunResult,
-  type TraceEventType,
+  runExperiment,
+  formatReport,
+  converged,
+  duplicate,
+  type Json,
+  isolate,
+  reorder,
+  delay,
+  drop,
 } from '../src/index.js';
 import { TAB_OPERATIONS } from '../src/host.js';
 import {
-  createMemoryHost,
-  type MemoryApp,
   type MemoryNodeContext,
   type MemoryRequest,
+  createMemoryHost,
+  type MemoryApp,
 } from '../src/testing.js';
 import { counterExperiment, counters } from './counters.js';
 

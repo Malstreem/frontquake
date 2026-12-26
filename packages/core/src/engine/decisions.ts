@@ -1,5 +1,5 @@
-import { decide, DELIVER_NOW, type Decision } from '../faults.js';
-import type { Experiment, FaultContext, FaultId, FaultRule } from '../types.js';
+import { type Decision, DELIVER_NOW, decide } from '../faults.js';
+import type { FaultContext, Experiment, FaultRule, FaultId } from '../types.js';
 
 /** Asks the fault rules, and keeps a list of every fault that happened. */
 export class Decisions {

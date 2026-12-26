@@ -1,6 +1,6 @@
-import type { NodeEffects, RuntimeConfig } from '@frontquake/core/protocol';
+import type { RuntimeConfig, NodeEffects } from '@frontquake/core/protocol';
 import type { BrowserContext, Page } from '@playwright/test';
-import { expect, openNode, ORIGIN, serve, START_DATE_MS, step, type Node } from './pages.js';
+import { START_DATE_MS, type Node, openNode, expect, ORIGIN, serve, step } from './pages.js';
 import { test } from './server.js';
 
 /** Logs to storage, which is still there when the page is gone. */
