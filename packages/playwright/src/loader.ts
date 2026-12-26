@@ -85,6 +85,8 @@ export class Loader {
   readonly #held = new Map<FileId, WaitingScript>();
   readonly #files = new Map<NodeId | undefined, AppFiles>();
   readonly #controlFiles: boolean;
+  /** URLs of the scripts that the page wanted while it opened and that are still missing. */
+  #opening: Set<string> | undefined;
   /** Owner of all code that no pattern matches. */
   readonly #rest: NodeId | undefined;
   #problem: string | undefined;
@@ -126,15 +128,20 @@ export class Loader {
     this.#allowed.add(node);
   }
 
-  /** Whether code of the app has loaded, and nothing that it may need is missing. */
+  /**
+   * Whether code of the app has loaded, and nothing that it may need is missing. The app that
+   * comes with the page also owns files that only others need, so for it those count that the page
+   * asked for while it opened.
+   */
   has(node: NodeId): boolean {
     if (!this.#controlFiles) return node === this.#rest || this.#loaded.has(node);
-    const own = this.#filesOf(node);
-    // The page itself may hold all code of the app that comes with it.
-    const isHere = own.arrived > 0 || (node === this.#rest && own.asked === 0);
+    if (node === this.#rest) {
+      if (this.#opening) return this.#opening.size === 0;
+      return this.#waiting.every((script) => script.node !== undefined);
+    }
     const mayNeed = [node, this.#rest];
     return (
-      isHere &&
+      this.#filesOf(node).arrived > 0 &&
       mayNeed.every((owner) => this.#filesOf(owner).failed.size === 0) &&
       ![...this.#waiting, ...this.#held.values()].some((script) =>
         mayNeed.includes(script.node ?? this.#rest),
@@ -160,6 +167,9 @@ export class Loader {
       this.#held.set(id, next);
       asked.push({ id, node: owner, url: next.route.request().url() });
     }
+    this.#opening ??= new Set(
+      asked.filter(({ node }) => node === this.#rest).map(({ url }) => withoutQuery(url)),
+    );
     return asked;
   }
 
@@ -229,6 +239,7 @@ export class Loader {
     if (hasArrived) {
       files.arrived++;
       files.failed.delete(url);
+      this.#opening?.delete(url);
     } else {
       files.failed.add(url);
     }

@@ -194,6 +194,8 @@ test.describe('app files', () => {
     expect(result.problems).toEqual([]);
     expect(states(result, 'cart')).toEqual([[0, null]]);
     expect(states(result, 'list')).toEqual([[0, null]]);
+    // The shell owns it, but does not need it.
+    expect(states(result, 'shell').at(-1)).toEqual([0, 0]);
   });
 
   test('that a running app asks for later do not take it away', async ({ frontquake }) => {
