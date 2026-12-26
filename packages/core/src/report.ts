@@ -1,3 +1,4 @@
+import { descriptionOf } from './events.js';
 import { stableStringify } from './json.js';
 import { formatTimeline, namesOf, field } from './timeline.js';
 import type { TraceComparison } from './trace.js';
@@ -137,65 +138,15 @@ export function assertPassed(result: RunResult, options?: ReportOptions): void {
 
 function formatEvent(event: TraceEvent): string {
   const { seq, atMs, node, cause, type } = event;
+  const { brief } = descriptionOf(event);
   return [
     `#${seq}`.padStart(5),
     `t=${atMs}ms`.padEnd(8),
     (node ?? '').padEnd(4),
     type.padEnd(22),
-    describe(event) + (cause === undefined ? '' : `  (from #${cause})`),
+    (brief ? brief(event.data) : stableStringify(event.data)) +
+      (cause === undefined ? '' : `  (from #${cause})`),
   ]
     .join(' ')
     .trimEnd();
-}
-
-function describe(event: TraceEvent): string {
-  const rules = field(event, 'by') as readonly string[] | undefined;
-  const because = rules?.length ? ` by ${rules.join(', ')}` : '';
-  switch (event.type) {
-    case 'node.closed':
-      return String(field(event, 'how'));
-    case 'op.invoked':
-      return String(field(event, 'op'));
-    case 'message.sent':
-    case 'message.stray':
-      return `${field(event, 'msgId')} ${stableStringify(field(event, 'preview') ?? null)}`;
-    case 'message.scheduled':
-      return `${field(event, 'msgId')} +${field(event, 'delayMs')}ms${because}`;
-    case 'message.dropped':
-    case 'message.duplicated':
-    case 'message.received':
-    case 'message.undeliverable':
-      return `${field(event, 'msgId')}${because}`;
-    case 'request.sent':
-    case 'request.aborted':
-    case 'request.failed':
-      return describeRequest(event);
-    case 'request.scheduled':
-    case 'request.dropped':
-      return `${describeRequest(event)}, ${field(event, 'leg')} +${field(event, 'delayMs')}ms${because}`;
-    case 'request.handled':
-    case 'request.answered':
-      return `${describeRequest(event)} ${field(event, 'status') ?? 'unreachable'}`;
-    case 'timer.set':
-      return `${field(event, 'timer')} +${field(event, 'delayMs')}ms`;
-    case 'timer.cleared':
-    case 'timer.fired':
-      return String(field(event, 'timer'));
-    case 'event.sent':
-      return `${field(event, 'name')} ${stableStringify(field(event, 'preview') ?? null)}`;
-    case 'event.received':
-    case 'listener.added':
-      return String(field(event, 'name'));
-    case 'state.changed':
-    case 'server.changed':
-      return stableStringify(field(event, 'state') ?? null);
-    default:
-      return stableStringify(event.data);
-  }
-}
-
-/** Without the origin, which is nearly always the same. */
-function describeRequest(event: TraceEvent): string {
-  const path = String(field(event, 'url')).replace(/^\w+:\/\/[^/]*/, '');
-  return `${field(event, 'request')} ${field(event, 'method')} ${path || '/'}`;
 }
