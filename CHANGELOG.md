@@ -30,6 +30,7 @@ The first version.
 - **Reports** as text and as a page, with what led to each step.
 - **Replay** of a recorded run, and **shrinking** of a failure to a few steps.
 - **Nodes in memory**, to test logic without a browser.
+- **App files that are slow or fail**, with the option `files`. So far only for nodes in memory.
 
 If you used the code from the repository before, these names are new:
 

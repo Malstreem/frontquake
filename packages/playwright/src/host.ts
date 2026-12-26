@@ -110,6 +110,8 @@ const runtimeScript = readFileSync(
 );
 let runs = 0;
 
+const FILES_LATER = 'The option files works only with nodes in memory so far';
+
 /** Loads an app on a shared page. */
 const LOAD = 'load';
 
@@ -274,7 +276,8 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
       startDate: startDate.toISOString(),
     },
 
-    async start(node, { loadLater, nowMs, life }) {
+    async start(node, { loadLater, controlFiles, nowMs, life }) {
+      if (controlFiles) throw new Error(FILES_LATER);
       if (!appConfigs) {
         const opened = await open(node, [{ node }], { nowMs, life });
         if (ready) await limit(ready(opened.page), `ready() for ${node}`);
@@ -354,6 +357,9 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
     send: (request, nowMs) => move('send', request, nowMs),
     answer: (request, nowMs) => move('answer', request, nowMs),
     fail: (request, nowMs) => move('fail', request, nowMs),
+
+    loadFile: () => Promise.reject(new Error(FILES_LATER)),
+    failFile: () => Promise.reject(new Error(FILES_LATER)),
 
     async discard(to, msgId) {
       await command(find(nodeOf(to)), 'discard', to, msgId);

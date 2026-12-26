@@ -5,6 +5,7 @@ import type {
   OpOutcome,
   RequestId,
   TimerId,
+  FileId,
   NodeId,
   Json,
 } from './protocol.js';
@@ -50,7 +51,8 @@ export interface FaultPolicy {
 
 /**
  * One change that one rule made to one message or request, such as `messages/1:drop/a>b/ep1/0`
- * or `network/1:drop/a/response/0`: the rule, the link, and the position on that link.
+ * or `network/1:drop/a/response/0`: the rule, the link, and the position on that link. For a file,
+ * such as `files/0:drop/a/0`, the link is the app that it belongs to.
  */
 export type FaultId = string;
 
@@ -81,6 +83,20 @@ export interface NetworkRule extends Omit<FaultRule, 'match'> {
   };
 }
 
+/**
+ * A policy sees `server` as the other end of the link, and the URL as its channel. A dropped file
+ * fails at the time it would have arrived.
+ */
+export interface FileRule extends Omit<FaultRule, 'match'> {
+  /** Omitted fields match everything. */
+  readonly match?: {
+    /** The app that the file belongs to. */
+    readonly node?: NodeId;
+    /** Compared with the whole URL, but without its query. */
+    readonly url?: UrlPattern;
+  };
+}
+
 // ---- Port implemented by each environment -----------------------------------
 
 export interface TransportGuarantees {
@@ -98,6 +114,11 @@ export interface StartOptions {
    * for it before it loads the node's app. Other hosts ignore this.
    */
   readonly loadLater: boolean;
+  /**
+   * Hold back every script that the page wants, and report it as a `file` action. Otherwise they
+   * load within the step that asks for them.
+   */
+  readonly controlFiles?: true;
   readonly nowMs: number;
   /**
    * How many times this node has started, from 1. Later lives need ids of their own, such as
@@ -149,6 +170,10 @@ export interface NodeHost {
   answer(request: RequestId, nowMs: number): Promise<NodeEffects>;
   /** Gives the app a network error instead, as a complete step. */
   fail(request: RequestId, nowMs: number): Promise<NodeEffects>;
+  /** Lets a file arrive that is held back, as a complete step. */
+  loadFile(file: FileId, nowMs: number): Promise<NodeEffects>;
+  /** Tells the page instead that the file could not be loaded, as a complete step. */
+  failFile(file: FileId, nowMs: number): Promise<NodeEffects>;
   discard(to: EndpointId, msgId: MessageId): Promise<void>;
   /** Null for a node whose app is not loaded yet. */
   observe(node: NodeId): Promise<Json>;
@@ -219,6 +244,17 @@ export interface Experiment {
      */
     readonly faults?: readonly NetworkRule[];
   };
+  /**
+   * Makes the arrival of each script a step of its own. Without this option, scripts load within
+   * the step that asks for them. Works only with nodes in memory so far.
+   */
+  readonly files?: {
+    /**
+     * Like `faults`, but for scripts. They may always overtake each other, and `duplicate` is not
+     * allowed, since a page runs each one once.
+     */
+    readonly faults?: readonly FileRule[];
+  };
   readonly settle?: { readonly op: string; readonly rounds: number };
   /** Repeats a small part of a run, usually one that `shrinkExperiment` found. */
   readonly only?: Only;
@@ -230,7 +266,7 @@ export interface Experiment {
     readonly settleForMs?: number;
   };
   readonly invariants: readonly Invariant[];
-  /** Operations, deliveries, timers, requests, answers and strays allowed before giving up. Default 10,000. */
+  /** Operations, deliveries, timers, requests, answers, files and strays allowed before giving up. Default 10,000. */
   readonly maxSteps?: number;
   /** Lets a run pass even though nodes acted outside controlled steps. Default false. */
   readonly allowStrays?: boolean;
@@ -322,6 +358,11 @@ export type TraceEventType =
   | 'request.answered'
   | 'request.failed'
   | 'request.aborted'
+  | 'file.asked'
+  | 'file.scheduled'
+  | 'file.dropped'
+  | 'file.loaded'
+  | 'file.failed'
   | 'state.changed'
   | 'server.changed'
   | 'invariant.violated';

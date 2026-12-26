@@ -10,6 +10,8 @@ export FaultRule; // as in core
 
 export FaultVerdict; // as in core
 
+export FileRule; // as in core
+
 export Invariant; // as in core
 
 export Json; // as in core

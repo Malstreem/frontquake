@@ -1,6 +1,6 @@
 # App files that are slow or fail
 
-Status: **proposed**. Nothing here is built yet.
+Status: **approved**. L1 is built: the option `files` works for nodes in memory, but not yet for real pages.
 Read [MICROFRONTENDS.md](MICROFRONTENDS.md) and [FETCH.md](FETCH.md) first. This design joins the two.
 
 ## 1. The problem

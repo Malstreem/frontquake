@@ -47,6 +47,17 @@ interface DecidedRequest extends RequestData {
   readonly by: readonly string[];
 }
 
+interface FileData {
+  readonly file: string;
+  /** Without its query. */
+  readonly url: string;
+}
+
+interface DecidedFile extends FileData {
+  readonly delayMs: number;
+  readonly by: readonly string[];
+}
+
 export interface EventData {
   'experiment.started': { readonly config: string };
   'phase.entered': { readonly phase: Phase };
@@ -85,6 +96,11 @@ export interface EventData {
   'request.answered': RequestData & { readonly status: number };
   'request.failed': RequestData;
   'request.aborted': Action & RequestData;
+  'file.asked': Action & FileData;
+  'file.scheduled': DecidedFile;
+  'file.dropped': DecidedFile;
+  'file.loaded': FileData;
+  'file.failed': FileData;
   'state.changed': { readonly state: Json };
   'server.changed': { readonly state: Json };
   'invariant.violated': { readonly invariant: string; readonly message: string };
@@ -249,6 +265,25 @@ const DESCRIPTIONS: { readonly [Type in TraceEventType]: Description<EventData[T
     tell: (data) => `gives up on ${request(data)}`,
   },
 
+  'file.asked': {
+    brief: briefFile,
+    tell: (data) => `asks for ${file(data)}`,
+    departs: true,
+  },
+  'file.scheduled': { brief: briefArrival },
+  'file.dropped': { brief: briefArrival },
+  'file.loaded': {
+    brief: briefFile,
+    tell: (data, { cause }) => `loads ${file(data)}${lateness(cause)}`,
+    arrives: 'safely',
+  },
+  'file.failed': {
+    brief: briefFile,
+    tell: (data, { cause }) =>
+      `cannot load ${file(data)}: it was lost${because(dataOf(cause, 'file.dropped')?.by ?? [])}`,
+    arrives: 'never',
+  },
+
   'state.changed': {
     brief: ({ state }) => stableStringify(state ?? null),
     tell: ({ state }) => `now has ${show(state)}`,
@@ -284,12 +319,15 @@ function rules(by: readonly string[]): string {
 
 /** How late something arrived, going by the event that decided it. */
 function lateness(cause: TraceEvent | undefined): string {
-  const decided = dataOf(cause, 'message.scheduled') ?? dataOf(cause, 'request.scheduled');
+  const decided =
+    dataOf(cause, 'message.scheduled') ??
+    dataOf(cause, 'request.scheduled') ??
+    dataOf(cause, 'file.scheduled');
   return decided?.delayMs ? `, ${decided.delayMs}ms late${because(decided.by)}` : '';
 }
 
 /** Without the origin, which is nearly always the same. */
-function pathOf({ url }: RequestData): string {
+function pathOf({ url }: RequestData | FileData): string {
   return url.replace(/^\w+:\/\/[^/]*/, '') || '/';
 }
 
@@ -299,6 +337,18 @@ function request(data: RequestData): string {
 
 function briefRequest(data: RequestData): string {
   return `${data.request} ${data.method} ${pathOf(data)}`;
+}
+
+function file(data: FileData): string {
+  return `${pathOf(data)} (${data.file})`;
+}
+
+function briefFile(data: FileData): string {
+  return `${data.file} ${pathOf(data)}`;
+}
+
+function briefArrival(data: DecidedFile): string {
+  return `${briefFile(data)} +${data.delayMs}ms${rules(data.by)}`;
 }
 
 function briefLeg(data: DecidedRequest): string {

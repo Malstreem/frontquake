@@ -1,5 +1,6 @@
 import type { Circumstances, RunContext, Finished, Origin, Step } from './engine/context.js';
 import { Decisions } from './engine/decisions.js';
+import { Files } from './engine/files.js';
 import { Messages } from './engine/messages.js';
 import { Observations } from './engine/observations.js';
 import { PageEvents } from './engine/page-events.js';
@@ -58,6 +59,7 @@ class Run implements RunContext {
   readonly #messages: Messages;
   readonly #timers: Timers;
   readonly #requests: Requests;
+  readonly #files: Files;
   readonly #pageEvents: PageEvents;
   readonly #observations: Observations;
 
@@ -82,6 +84,7 @@ class Run implements RunContext {
     this.#messages = new Messages(this, experiment.faults);
     this.#timers = new Timers(this);
     this.#requests = new Requests(this, experiment.network?.faults);
+    this.#files = new Files(this, experiment.files?.faults);
     this.#pageEvents = new PageEvents(this);
     this.#observations = new Observations(this);
   }
@@ -171,6 +174,8 @@ class Run implements RunContext {
       case 'request-handled':
       case 'request-abort':
         return this.#requests.act(action, circumstances);
+      case 'file':
+        return this.#files.act(action, circumstances);
       case 'event':
       case 'event-received':
       case 'listen':
@@ -237,17 +242,15 @@ class Run implements RunContext {
 
   /**
    * Runs steps until nothing is left but timers due after `untilMs`. With `deliverAll`, those
-   * fire too while messages or requests are still under way. Returns false if the run must stop
-   * early.
+   * fire too while messages, requests or files are still under way. Returns false if the run must
+   * stop early.
    */
   async #drain(untilMs: number, { deliverAll = false } = {}): Promise<boolean> {
     for (;;) {
       const next = this.#next();
       const finished =
         next === undefined ||
-        (next.item.type === 'timer' &&
-          next.dueMs > untilMs &&
-          !(deliverAll && (this.#messages.areUnderWay || this.#requests.areUnderWay)));
+        (next.item.type === 'timer' && next.dueMs > untilMs && !(deliverAll && this.#isWaiting()));
       if (finished) {
         const active = await this.#checkQuiet();
         if (!this.#holds('always')) return false;
@@ -271,13 +274,19 @@ class Run implements RunContext {
     }
   }
 
+  /** Whether anything is still on its way. */
+  #isWaiting(): boolean {
+    return [this.#messages, this.#requests, this.#files].some((part) => part.areUnderWay);
+  }
+
   /** The next step. Skips cleared timers and aborted requests, which must not move the clock. */
   #next(): ReturnType<EventQueue<Step>['peek']> {
     for (;;) {
       const next = this.#queue.peek();
       const isGone =
         (next?.item.type === 'timer' && !this.#timers.has(next.item.id)) ||
-        (next?.item.type === 'request' && !this.#requests.has(next.item.id));
+        (next?.item.type === 'request' && !this.#requests.has(next.item.id)) ||
+        (next?.item.type === 'file' && !this.#files.has(next.item.id));
       if (!isGone) return next;
       this.#queue.pop();
     }
@@ -294,6 +303,8 @@ class Run implements RunContext {
         return this.#timers.fire(step);
       case 'request':
         return this.#requests.transfer(step);
+      case 'file':
+        return this.#files.arrive(step);
     }
   }
 
@@ -349,13 +360,21 @@ class Run implements RunContext {
     this.#lives.set(node, life);
     // Before it has started, because a node that fails to start must be stopped too.
     this.#started.add(node);
-    this.apply(await this.host.start(node, { loadLater, nowMs: this.#nowMs, life }), cause);
+    const controlFiles = this.#experiment.files !== undefined;
+    const options = { loadLater, nowMs: this.#nowMs, life, ...(controlFiles && { controlFiles }) };
+    this.apply(await this.host.start(node, options), cause);
   }
 
   /** Drops all that ends with a tab. */
   #forget(node: NodeId): void {
     this.#started.delete(node);
-    for (const part of [this.#observations, this.#messages, this.#timers, this.#requests]) {
+    for (const part of [
+      this.#observations,
+      this.#messages,
+      this.#timers,
+      this.#requests,
+      this.#files,
+    ]) {
       part.forget(node);
     }
   }

@@ -27,6 +27,9 @@ export interface Experiment {
     readonly network?: {
         readonly faults?: readonly NetworkRule[];
     };
+    readonly files?: {
+        readonly faults?: readonly FileRule[];
+    };
     readonly settle?: {
         readonly op: string;
         readonly rounds: number;
@@ -67,6 +70,13 @@ export interface FaultVerdict {
         readonly delayMs: number;
     }[];
     readonly mayOvertake: boolean;
+}
+
+export interface FileRule extends Omit<FaultRule, 'match'> {
+    readonly match?: {
+        readonly node?: NodeId;
+        readonly url?: UrlPattern;
+    };
 }
 
 export interface Invariant {
@@ -245,6 +255,6 @@ export type TraceComparison = {
     readonly actual: TraceEvent | undefined;
 };
 
-export type TraceEventType = 'experiment.started' | 'phase.entered' | 'experiment.completed' | 'node.registered' | 'node.stopped' | 'node.closed' | 'node.opened' | 'node.error' | 'node.unmanaged' | 'endpoint.opened' | 'endpoint.closed' | 'op.invoked' | 'op.completed' | 'message.sent' | 'message.scheduled' | 'message.dropped' | 'message.duplicated' | 'message.received' | 'message.undeliverable' | 'message.stray' | 'timer.set' | 'timer.cleared' | 'timer.fired' | 'event.sent' | 'event.received' | 'listener.added' | 'request.sent' | 'request.scheduled' | 'request.dropped' | 'request.handled' | 'request.answered' | 'request.failed' | 'request.aborted' | 'state.changed' | 'server.changed' | 'invariant.violated';
+export type TraceEventType = 'experiment.started' | 'phase.entered' | 'experiment.completed' | 'node.registered' | 'node.stopped' | 'node.closed' | 'node.opened' | 'node.error' | 'node.unmanaged' | 'endpoint.opened' | 'endpoint.closed' | 'op.invoked' | 'op.completed' | 'message.sent' | 'message.scheduled' | 'message.dropped' | 'message.duplicated' | 'message.received' | 'message.undeliverable' | 'message.stray' | 'timer.set' | 'timer.cleared' | 'timer.fired' | 'event.sent' | 'event.received' | 'listener.added' | 'request.sent' | 'request.scheduled' | 'request.dropped' | 'request.handled' | 'request.answered' | 'request.failed' | 'request.aborted' | 'file.asked' | 'file.scheduled' | 'file.dropped' | 'file.loaded' | 'file.failed' | 'state.changed' | 'server.changed' | 'invariant.violated';
 
 export type UrlPattern = string | RegExp;

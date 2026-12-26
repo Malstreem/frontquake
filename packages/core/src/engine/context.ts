@@ -5,6 +5,7 @@ import type {
   MessageId,
   RequestId,
   TimerId,
+  FileId,
   NodeId,
 } from '../protocol.js';
 import type { TraceEventType, RequestLeg, PlannedOp, NodeHost } from '../types.js';
@@ -64,7 +65,15 @@ export interface RequestStep {
   readonly decided: number;
 }
 
-export type Step = OperationStep | DeliveryStep | TimerStep | RequestStep;
+export interface FileStep {
+  readonly type: 'file';
+  readonly id: FileId;
+  readonly lost: boolean;
+  /** `seq` of the `file.scheduled` or `file.dropped` event. */
+  readonly decided: number;
+}
+
+export type Step = OperationStep | DeliveryStep | RequestStep | TimerStep | FileStep;
 
 /** The actions of some types. */
 export type ActionOf<Type extends NodeAction['type']> = Extract<NodeAction, { type: Type }>;

@@ -2,7 +2,8 @@ import { snapshot } from '../json.js';
 import { patternSource } from '../pattern.js';
 import type { NodeId, Json } from '../protocol.js';
 import { createRng } from '../rng.js';
-import type { Experiment, PlannedOp } from '../types.js';
+import type { NetworkRule, Experiment, PlannedOp, FileRule } from '../types.js';
+import { FILE_ONLY_ONCE } from './files.js';
 import { ONLY_ONCE } from './requests.js';
 import { requireWhole } from './require.js';
 
@@ -14,7 +15,7 @@ export function maxStepsOf({ maxSteps }: Experiment): number {
 
 /** Validates the experiment and expands its workload. */
 export function planOf(experiment: Experiment): readonly PlannedOp[] {
-  const { seed, nodes, workload, faults = [], network, settle, timers, only } = experiment;
+  const { seed, nodes, workload, faults = [], network, files, settle, timers, only } = experiment;
   requireWhole('seed', seed, Number.MIN_SAFE_INTEGER);
   requireWhole('maxSteps', maxStepsOf(experiment), 1);
   if (settle) requireWhole('settle.rounds', settle.rounds);
@@ -26,7 +27,8 @@ export function planOf(experiment: Experiment): readonly PlannedOp[] {
     if (!nodes.includes(node)) throw new Error(`${subject} refers to unknown node ${node}`);
   };
   const requestFaults = network?.faults ?? [];
-  for (const { window } of [...faults, ...requestFaults]) {
+  const fileFaults = files?.faults ?? [];
+  for (const { window } of [...faults, ...requestFaults, ...fileFaults]) {
     if (window && !(window.fromMs < window.untilMs)) {
       throw new Error('A fault window must end after it starts');
     }
@@ -34,14 +36,17 @@ export function planOf(experiment: Experiment): readonly PlannedOp[] {
   for (const { policy } of requestFaults) {
     if (policy.kind === 'duplicate') throw new Error(ONLY_ONCE);
   }
+  for (const { policy } of fileFaults) {
+    if (policy.kind === 'duplicate') throw new Error(FILE_ONLY_ONCE);
+  }
   const named = [
     ...faults.flatMap(({ match }) => [match?.from, match?.to]),
-    ...requestFaults.map(({ match }) => match?.node),
+    ...[...requestFaults, ...fileFaults].map(({ match }) => match?.node),
   ];
   for (const node of named) if (node !== undefined) requireNode(node, 'A fault rule');
   for (const id of only?.faults ?? []) {
     const [group, label] = id.split('/');
-    const rules = { messages: faults, network: requestFaults }[group!];
+    const rules = { messages: faults, network: requestFaults, files: fileFaults }[group!];
     if (!rules?.some(({ policy }, i) => `${i}:${policy.kind}` === label)) {
       throw new Error(`The fault ${id} in only does not belong to any rule`);
     }
@@ -56,7 +61,7 @@ export function planOf(experiment: Experiment): readonly PlannedOp[] {
 
 /** Everything about the experiment that is data rather than code. */
 export function describeExperiment(experiment: Experiment, plan: readonly PlannedOp[]): Json {
-  const { name, seed, nodes, faults = [], network, settle } = experiment;
+  const { name, seed, nodes, faults = [], network, files, settle } = experiment;
   const { timers, invariants, allowStrays, only } = experiment;
   return snapshot({
     name,
@@ -69,14 +74,8 @@ export function describeExperiment(experiment: Experiment, plan: readonly Planne
       match,
       window,
     })),
-    network: network && {
-      faults: (network.faults ?? []).map(({ policy: { kind, params }, match, window }) => ({
-        kind,
-        params,
-        match: match && { ...match, url: match.url && patternSource(match.url) },
-        window,
-      })),
-    },
+    network: network && { faults: describeRules(network.faults) },
+    files: files && { faults: describeRules(files.faults) },
     settle,
     // The plan already holds the operations.
     only: only && { faults: only.faults },
@@ -85,4 +84,14 @@ export function describeExperiment(experiment: Experiment, plan: readonly Planne
     maxSteps: maxStepsOf(experiment),
     allowStrays: allowStrays ?? false,
   });
+}
+
+/** Rules that can name a URL, which may be a regular expression. */
+function describeRules(rules: readonly (NetworkRule | FileRule)[] = []) {
+  return rules.map(({ policy: { kind, params }, match, window }) => ({
+    kind,
+    params,
+    match: match && { ...match, url: match.url && patternSource(match.url) },
+    window,
+  }));
 }
