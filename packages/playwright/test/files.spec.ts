@@ -261,6 +261,28 @@ test.describe('app files', () => {
     });
   }
 
+  test('that did not change since the last try have arrived', async ({ frontquake }) => {
+    // The first answer is lost on its way through the page, and the next says "not modified".
+    const pages = {
+      ...SHOP,
+      '/shell.js': `${SHOP['/shell.js']}
+        const again = () => document.head.append(
+          Object.assign(document.createElement('script'), { src: '/cart/late.js' }));
+        again();`,
+      '/cart/late.js': '',
+    };
+    const experiment = shop([], {}, pages);
+    const result = await frontquake.run({
+      ...experiment,
+      prepareContext: async (context) => {
+        await experiment.prepareContext!(context);
+        await context.route('**/cart/late.js', (route) => route.fulfill({ status: 304 }));
+      },
+    });
+    expect(result).toMatchObject({ verdict: 'passed', problems: [] });
+    expect(states(result, 'cart').at(-1)).toEqual([0, 1]);
+  });
+
   test('may be part of the page itself', async ({ frontquake }) => {
     const pages = {
       '/': `<!doctype html><button id="shell">x</button><script src="/a.js"></script>

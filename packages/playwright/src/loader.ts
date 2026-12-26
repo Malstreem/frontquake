@@ -170,7 +170,9 @@ export class Loader {
     this.#pending.add(request);
     await route.fallback();
     await this.#untilArrived();
-    const isFine = !request.failure() && (await request.response())?.ok() === true;
+    const response = await request.response();
+    // Such as 304, if the page has asked for the same file before.
+    const isFine = !request.failure() && response !== null && response.status() < 400;
     this.#settle(node, request, isFine);
   }
 
