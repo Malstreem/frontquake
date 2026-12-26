@@ -83,6 +83,7 @@ flowchart TD
 |---|---|
 | `core` uses no DOM or Node.js APIs, `browser` no Node.js APIs | Compiler settings: `lib` and `types` |
 | Each package imports only what the diagram allows. `protocol.ts` imports nothing, and examples never import the framework | ESLint, `no-restricted-imports` |
+| Each part of the engine, in `core/src/engine/`, knows only what the run offers it, and never another part | ESLint, `no-restricted-imports` |
 | No randomness except from the seed. No real time in `core` | ESLint |
 | No dynamic imports in packages, which would avoid the import rules | ESLint |
 | No new package or runtime dependency without a decision | `tests/architecture` |
@@ -108,6 +109,20 @@ That only `core` contains fault and scheduling logic cannot be checked fully by 
 4. Observe the state of that node and of every other node on its page. Record events and evaluate `always` invariants.
 5. For each new message and recipient, ask the fault engine for a verdict and queue the resulting deliveries.
 6. Repeat until the queue is empty or the step budget runs out.
+
+[`run.ts`](../../packages/core/src/run.ts) holds this loop, the operations and the invariants. What a step or a reported action means is up to the part that looks after it, in [`engine/`](../../packages/core/src/engine/):
+
+| Part | Looks after |
+|---|---|
+| `messages.ts` | Channels, and messages between tabs |
+| `timers.ts` | Waiting timers |
+| `requests.ts` | HTTP requests and their answers |
+| `page-events.ts` | Events between apps on one page |
+| `observations.ts` | The latest state of each node and of the server |
+| `decisions.ts` | Asking the fault rules, and the list of faults that happened |
+| `plan.ts` | Checking the experiment and expanding its workload |
+
+The parts share only [`context.ts`](../../packages/core/src/engine/context.ts): the clock, the queue, the trace and the host. A new kind of thing to control, such as a WebSocket, is a new part.
 
 Virtual time never waits for wall-clock time. A 30-second injected delay costs nothing.
 
