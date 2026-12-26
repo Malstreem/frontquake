@@ -28,7 +28,7 @@ Packages use each other's build output, so run `pnpm build` again after changing
 
 On Windows, keep the checkout path short. In a very deep folder some tool files pass 260 characters, and the build fails with `spawn ... esbuild.exe ENOENT`. Tests can fail there too.
 
-To rerun the evidence scripts: `variants.mjs` needs only Node.js. `shrinking.mjs` and `restarts.mjs` also need a build first. `probe.mjs`, `timers.mjs`, `fetch.mjs` and `crashes.mjs` need `playwright-core` installed and the path to a Chromium executable as their argument.
+To rerun the evidence scripts: `variants.mjs` needs only Node.js. `shrinking.mjs` and `restarts.mjs` also need a build first. `probe.mjs`, `timers.mjs`, `fetch.mjs`, `crashes.mjs` and `loading.mjs` need `playwright-core` installed and the path to a Chromium executable as their argument.
 
 ## Repository layout
 
