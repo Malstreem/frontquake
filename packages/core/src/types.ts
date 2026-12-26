@@ -246,7 +246,7 @@ export interface Experiment {
   };
   /**
    * Makes the arrival of each script a step of its own. Without this option, scripts load within
-   * the step that asks for them. Works only with nodes in memory so far.
+   * the step that asks for them. In the browser, this needs `apps`.
    */
   readonly files?: {
     /**

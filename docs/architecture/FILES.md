@@ -1,6 +1,6 @@
 # App files that are slow or fail
 
-Status: **approved**. L1 is built: the option `files` works for nodes in memory, but not yet for real pages.
+Status: **approved**. L1 and L2 are built: the option `files` works for nodes in memory and for real pages. The example and the guide are still missing.
 Read [MICROFRONTENDS.md](MICROFRONTENDS.md) and [FETCH.md](FETCH.md) first. This design joins the two.
 
 ## 1. The problem
@@ -99,7 +99,8 @@ sequenceDiagram
 - **One step for each file, not two.** A request can change the server, so it matters which way was lost. A file cannot.
 - **`load` keeps its meaning:** from then on, an app may load. The rules decide what happens to its files after that.
 - **An app counts as loaded** once one of its files has arrived and no file is waiting that is its own or belongs to nobody. Only then `ready` runs.
-- **An app whose file failed** is not loaded: its state is `null`, and operations on it fail. If the page asks for the file again, that is a new file for the rules, and it can succeed.
+- **An app whose file failed** is not loaded: its state is `null`, and operations on it fail. The same goes if a file that belongs to nobody failed, since the app may need it. An answer such as 404 counts as a failure too. Once an app is loaded, it stays loaded. If the page asks for the file again, that is a new file for the rules, and it can succeed.
+- **Faults start with the run.** Files that the page asks for while it opens, such as the script of the shell, always arrive at once. To put an app under the rules from its first file, load it with the operation `load`.
 - **Settling** lets every file arrive. A run does not end while one is on its way. An app that never tries again stays broken, and the final invariants show that.
 
 What the report could say, as a sketch:

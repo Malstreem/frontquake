@@ -1,6 +1,13 @@
 import type { UrlPattern, NodeId } from '@frontquake/core';
 import { patternSource } from '@frontquake/core/host';
-import { type AppConfig, LOADED_ALL, LOAD_PATH } from '@frontquake/core/protocol';
+import {
+  type FileRecord,
+  type AppConfig,
+  UNKNOWN_NODE,
+  type FileId,
+  LOADED_ALL,
+  LOAD_PATH,
+} from '@frontquake/core/protocol';
 import type { Request, Route, Page } from '@playwright/test';
 import { setTimeout as sleep } from 'node:timers/promises';
 
@@ -50,10 +57,22 @@ interface WaitingScript {
   readonly route: Route;
 }
 
+/** What became of the scripts of one app, if the coordinator decides about them. */
+interface AppFiles {
+  /** Already reported to the coordinator. */
+  asked: number;
+  arrived: number;
+  /** URLs of scripts that failed and have not arrived since. */
+  readonly failed: Set<string>;
+}
+
 /**
  * Decides when scripts load. Browsers fetch several at once, so their order would depend on the
  * network. Here they load one by one, in the order the page asked for them, and only when the
  * page says that it is quiet. The code of an app has to wait until the app may load.
+ *
+ * With `controlFiles`, the coordinator decides about each script instead. `takeAsked` tells which
+ * ones the page wants, and each stays held back until `release` or `lose`.
  */
 export class Loader {
   readonly #page: Page;
@@ -62,10 +81,18 @@ export class Loader {
   readonly #loaded = new Set<NodeId>();
   readonly #waiting: WaitingScript[] = [];
   readonly #pending = new Set<Request>();
+  /** Scripts that the coordinator knows about. */
+  readonly #held = new Map<FileId, WaitingScript>();
+  readonly #files = new Map<NodeId | undefined, AppFiles>();
+  readonly #controlFiles: boolean;
+  /** Owner of all code that no pattern matches. */
+  readonly #rest: NodeId | undefined;
   #problem: string | undefined;
 
-  constructor(page: Page, apps: readonly AppConfig[]) {
+  constructor(page: Page, apps: readonly AppConfig[], { controlFiles = false } = {}) {
     this.#page = page;
+    this.#controlFiles = controlFiles;
+    this.#rest = apps.find(({ code }) => code === undefined)?.node;
     this.#apps = apps.flatMap(({ node, code }) =>
       code === undefined ? [] : [{ node, code: new RegExp(code) }],
     );
@@ -99,9 +126,59 @@ export class Loader {
     this.#allowed.add(node);
   }
 
-  /** Whether code of the app has loaded. */
+  /** Whether code of the app has loaded, and nothing that it may need is missing. */
   has(node: NodeId): boolean {
-    return this.#loaded.has(node);
+    if (!this.#controlFiles) return node === this.#rest || this.#loaded.has(node);
+    const own = this.#filesOf(node);
+    // The page itself may hold all code of the app that comes with it.
+    const isHere = own.arrived > 0 || (node === this.#rest && own.asked === 0);
+    const mayNeed = [node, this.#rest];
+    return (
+      isHere &&
+      mayNeed.every((owner) => this.#filesOf(owner).failed.size === 0) &&
+      ![...this.#waiting, ...this.#held.values()].some((script) =>
+        mayNeed.includes(script.node ?? this.#rest),
+      )
+    );
+  }
+
+  /** Whether the page wanted code of the app, or may not have come that far. */
+  mayHaveAsked(node: NodeId): boolean {
+    if (!this.#controlFiles) return this.#loaded.has(node);
+    const hasFailed = [...this.#files.values()].some(({ failed }) => failed.size > 0);
+    return hasFailed || this.#held.size > 0 || this.#filesOf(node).asked > 0;
+  }
+
+  /** Scripts that the page has wanted since the last call and that may load. */
+  takeAsked(): FileRecord[] {
+    if (!this.#controlFiles) return [];
+    const asked: FileRecord[] = [];
+    for (let next = this.#takeNext(); next; next = this.#takeNext()) {
+      const node = next.node ?? this.#rest;
+      const owner = node ?? UNKNOWN_NODE;
+      const id = `${owner}/f${++this.#filesOf(node).asked}`;
+      this.#held.set(id, next);
+      asked.push({ id, node: owner, url: next.route.request().url() });
+    }
+    return asked;
+  }
+
+  /** Lets a script load that `takeAsked` reported, and waits until it has arrived. */
+  async release(id: FileId): Promise<void> {
+    const { node, route } = this.#takeHeld(id);
+    const request = route.request();
+    this.#pending.add(request);
+    await route.fallback();
+    await this.#untilArrived();
+    const isFine = !request.failure() && (await request.response())?.ok() === true;
+    this.#settle(node, request, isFine);
+  }
+
+  /** Lets a script fail as if the connection was lost. */
+  async lose(id: FileId): Promise<void> {
+    const { node, route } = this.#takeHeld(id);
+    await route.abort('connectionfailed');
+    this.#settle(node, route.request(), false);
   }
 
   check(): void {
@@ -113,10 +190,7 @@ export class Loader {
     const wasBusy = this.#pending.size > 0;
     await this.#untilArrived();
     if (wasBusy) return true;
-    const index = this.#waiting.findIndex(
-      ({ node }) => node === undefined || this.#allowed.has(node),
-    );
-    const [next] = index < 0 ? [] : this.#waiting.splice(index, 1);
+    const next = this.#controlFiles ? undefined : this.#takeNext();
     if (!next) return false;
     const { node, route } = next;
     if (node !== undefined) this.#loaded.add(node);
@@ -126,18 +200,54 @@ export class Loader {
     return true;
   }
 
+  /** Takes the first script that may load. */
+  #takeNext(): WaitingScript | undefined {
+    const index = this.#waiting.findIndex(
+      ({ node }) => node === undefined || this.#allowed.has(node),
+    );
+    return index < 0 ? undefined : this.#waiting.splice(index, 1)[0];
+  }
+
+  #takeHeld(id: FileId): WaitingScript {
+    const script = this.#held.get(id);
+    if (!script) throw new Error(`${id} is not waiting`);
+    this.#held.delete(id);
+    return script;
+  }
+
+  #filesOf(node: NodeId | undefined): AppFiles {
+    let files = this.#files.get(node);
+    if (!files) this.#files.set(node, (files = { asked: 0, arrived: 0, failed: new Set() }));
+    return files;
+  }
+
+  #settle(node: NodeId | undefined, request: Request, hasArrived: boolean): void {
+    const files = this.#filesOf(node ?? this.#rest);
+    const url = withoutQuery(request.url());
+    if (hasArrived) {
+      files.arrived++;
+      files.failed.delete(url);
+    } else {
+      files.failed.add(url);
+    }
+  }
+
   async #untilArrived(): Promise<void> {
     while (this.#pending.size > 0 && !this.#page.isClosed()) await sleep(POLL_MS);
   }
 
   #ownerOf(url: string): NodeId | undefined {
-    const script = url.replace(/[?#].*/, '');
+    const script = withoutQuery(url);
     const owners = this.#apps.filter(({ code }) => code.test(script)).map(({ node }) => node);
     if (owners.length > 1) {
       this.#problem ??= `${script} matches the code of several apps: ${owners.join(', ')}`;
     }
     return owners[0];
   }
+}
+
+function withoutQuery(url: string): string {
+  return url.replace(/[?#].*/, '');
 }
 
 function toSource(node: NodeId, code: NonNullable<PageApp['code']>): string {
