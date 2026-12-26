@@ -251,7 +251,7 @@ FAILED  shop once  seed=1
     #30 cart:ready from cart at 1420ms, nobody listened later either
 ```
 
-In the other variant, the catalogue sends its items again when the cart says that it is ready, so the load order no longer matters. The [experiments](../tests/integration/shop.spec.ts) cover both.
+In the other variant, the catalogue sends its items again when the cart says that it is ready, so the load order no longer matters. The [experiments](../tests/integration/shop.spec.ts) cover both. The shop also has [checks to copy](../examples/federated-shop/README.md) for problems that do not depend on timing, such as memory leaks or two copies of React.
 
 An unheard event does not fail a run by itself, because some events are optional. Write an invariant for what must hold.
 

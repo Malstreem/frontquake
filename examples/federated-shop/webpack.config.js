@@ -24,6 +24,7 @@ const app = (name, entry, federation) => ({
     rules: [
       { test: /\.tsx?$/, loader: 'esbuild-loader', options: { target: 'es2022' } },
       { test: /\.html$/, type: 'asset/resource', generator: { filename: '../index.html' } },
+      { test: /\.css$/, type: 'asset/resource', generator: { filename: 'design.css' } },
     ],
   },
   plugins: [new webpack.container.ModuleFederationPlugin({ name, ...federation })],
