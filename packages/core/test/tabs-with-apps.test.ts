@@ -408,7 +408,8 @@ describe('any mix of operations, faults and restarts', () => {
       }),
       { numRuns: 400 },
     );
-  });
+    // Under a second here, but CI needs almost ten times as long.
+  }, 30_000);
 });
 
 describe('a cart that loads late in a second tab', () => {
