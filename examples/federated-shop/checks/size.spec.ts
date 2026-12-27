@@ -5,10 +5,10 @@ import { gzipSync } from 'node:zlib';
 
 /**
  * Limits in kB after compression. `own` is what the app always loads. `all` adds its copy of the
- * shared libraries, which only one of the apps has to load. Raise a limit only on purpose.
+ * shared libraries, which it needs only on a page without this shell. The shell brings React. Raise a limit only on purpose.
  */
 const LIMITS: Record<string, { readonly own: number; readonly all: number }> = {
-  shell: { own: 4, all: 4 },
+  shell: { own: 75, all: 75 },
   catalogue: { own: 5, all: 80 },
   cart: { own: 5, all: 80 },
 };
