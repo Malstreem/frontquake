@@ -11,6 +11,9 @@ const files = {
   '/a.js': `(window.ran ??= []).push('a'); export {};`,
   '/b.js': `(window.ran ??= []).push('b'); export {};`,
   '/parent.js': `import '/a.js'; import '/b.js'; window.ran.push('parent');`,
+  '/shared.js': '',
+  '/first.js': `import '/shared.js'; (window.ran ??= []).push('first');`,
+  '/second.js': `import '/shared.js'; (window.ran ??= []).push('second');`,
   '/plain-a.js': `(window.ran ??= []).push('a');`,
   '/plain-b.js': `(window.ran ??= []).push('b');`,
 };
@@ -169,6 +172,34 @@ await count('D  scripts known when a later request of the page arrives', async (
   });
   return atMark;
 });
+
+// ---- E. Which of two modules runs first if both wait for the same one? ----
+for (const [what, usesMemory] of [
+  ['the same use of memory', false],
+  ['a random use of memory', true],
+]) {
+  await count(`E  two modules wait for a third, ${what}`, async (page) => {
+    let release;
+    await page.route('**/shared.js', (route) => (release = () => route.continue()));
+    await page.goto(url);
+    // Nothing that the page can see depends on this, only where later objects are in memory.
+    await page.evaluate(
+      (objects) => {
+        window.kept = Array.from({ length: objects }, () => new AbortController());
+      },
+      usesMemory ? Math.random() * 5000 : 0,
+    );
+    for (const path of ['/first.js', '/second.js']) {
+      const arrived = page.waitForEvent('requestfinished', (r) => r.url().endsWith(path));
+      await page.evaluate((p) => void import(p), path);
+      await arrived;
+      await sleep(50);
+    }
+    await release();
+    await page.waitForFunction(() => window.ran?.length === 2);
+    return ran(page);
+  });
+}
 
 await browser.close();
 server.close();
