@@ -129,7 +129,7 @@ The public API only grows, so this can be part of any version.
 
 - **Scripts only.** Stylesheets, images and fonts load as they do today. A stylesheet that fails can keep an app from showing up, so it would come next.
 - **Only what was measured in Chromium.** Other browsers may treat a failed `import()` differently.
-- **One page for each run**, as with `apps` today. Several tabs with several apps are the step after this one.
+- **One page for each run**, as with `apps` today. [TABS.md](TABS.md) proposes several tabs with several apps.
 - **More steps.** One start of the shop loads 5 files, so a run gets about that many steps more.
 - **An app can count as loaded too early**, if its first file has arrived and the page has not asked for the next one yet. That happens if `code` includes `remoteEntry.js`.
 - **Files with a hash in their name** make traces differ between builds. That is so today for errors that name a file.

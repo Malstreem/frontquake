@@ -135,7 +135,7 @@ Experiments with one app per tab keep working unchanged, and the pinned trace ha
 
 - **An app's code must not depend on a controlled request to load.** Module Federation can look up its remotes in a manifest that it loads with `fetch`. List such URLs in [`network.uncontrolled`](FETCH.md). Untested.
 - **Apps bundled into one file cannot be told apart** in a production build. Apps that are deployed separately always have files of their own.
-- **One page per run.** Several tabs with several apps each come later.
+- **One page per run.** [TABS.md](TABS.md) proposes several tabs with several apps each.
 - **A wrong `code` pattern gives wrong names.** Two checks help: a pattern that matches no file is an error, unless the app is `optional`, and so is a file that matches two apps. A pattern that also matches shared code is not noticed.
 - **Files that fail to load are not a fault rule yet.** A test can block them for the whole run in `prepareContext`, but not for a moment that the seed picks.
 - **The report says that an app `opens`** at the start, also when it waits for `load`. The trace does not record the difference.
