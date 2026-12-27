@@ -345,8 +345,11 @@ describe('loading an app as an operation', () => {
       { status: 'ok' },
     ]);
     const twice = await run({ cart }, [op(0, 'cart', 'load'), op(1, 'cart', 'load')]);
-    expect(twice.verdict).toBe('errored');
-    expect(twice.problems).toEqual(['cart is already loaded']);
+    expect(twice.verdict).toBe('passed');
+    expect(events(twice, 'op.completed')[1]!.data).toEqual({
+      op: 'load',
+      outcome: { status: 'failed', reason: 'cart is already loaded' },
+    });
   });
 
   it('leaves an operation called load alone when nodes have a page each', async () => {

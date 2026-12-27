@@ -2,6 +2,7 @@ import { snapshot } from '../json.js';
 import { patternSource } from '../pattern.js';
 import type { NodeId, Json } from '../protocol.js';
 import { createRng } from '../rng.js';
+import { isTabOperation, type Layout } from '../tabs.js';
 import type { NetworkRule, Experiment, PlannedOp, FileRule } from '../types.js';
 import { FILE_ONLY_ONCE } from './files.js';
 import { ONLY_ONCE } from './requests.js';
@@ -14,8 +15,19 @@ export function maxStepsOf({ maxSteps }: Experiment): number {
 }
 
 /** Validates the experiment and expands its workload. */
-export function planOf(experiment: Experiment): readonly PlannedOp[] {
-  const { seed, nodes, workload, faults = [], network, files, settle, timers, only } = experiment;
+export function planOf(experiment: Experiment, layout: Layout): readonly PlannedOp[] {
+  const {
+    seed,
+    nodes,
+    tabs,
+    workload,
+    faults = [],
+    network,
+    files,
+    settle,
+    timers,
+    only,
+  } = experiment;
   requireWhole('seed', seed, Number.MIN_SAFE_INTEGER);
   requireWhole('maxSteps', maxStepsOf(experiment), 1);
   if (settle) requireWhole('settle.rounds', settle.rounds);
@@ -23,8 +35,10 @@ export function planOf(experiment: Experiment): readonly PlannedOp[] {
   requireWhole('timers.settleForMs', timers?.settleForMs ?? 0);
   if (nodes.length === 0) throw new Error('An experiment needs at least one node');
   if (new Set(nodes).size !== nodes.length) throw new Error('Node ids must be unique');
-  const requireNode = (node: NodeId, subject: string): void => {
-    if (!nodes.includes(node)) throw new Error(`${subject} refers to unknown node ${node}`);
+  if (tabs) requireTabs(tabs, nodes);
+  const known = new Set<string>([...layout.nodes, ...layout.tabs, ...nodes]);
+  const requireKnown = (name: string, subject: string): void => {
+    if (!known.has(name)) throw new Error(`${subject} refers to unknown node ${name}`);
   };
   const requestFaults = network?.faults ?? [];
   const fileFaults = files?.faults ?? [];
@@ -43,7 +57,7 @@ export function planOf(experiment: Experiment): readonly PlannedOp[] {
     ...faults.flatMap(({ match }) => [match?.from, match?.to]),
     ...[...requestFaults, ...fileFaults].map(({ match }) => match?.node),
   ];
-  for (const node of named) if (node !== undefined) requireNode(node, 'A fault rule');
+  for (const name of named) if (name !== undefined) requireKnown(name, 'A fault rule');
   for (const id of only?.faults ?? []) {
     const [group, label] = id.split('/');
     const rules = { messages: faults, network: requestFaults, files: fileFaults }[group!];
@@ -51,21 +65,45 @@ export function planOf(experiment: Experiment): readonly PlannedOp[] {
       throw new Error(`The fault ${id} in only does not belong to any rule`);
     }
   }
-  const plan = only?.operations ?? workload(createRng(seed, 'workload'), nodes);
+  const plan = only?.operations ?? workload(createRng(seed, 'workload'), layout.nodes);
   for (const { node, op, atMs } of plan) {
-    requireNode(node, `Operation ${op}`);
+    requireKnown(node, `Operation ${op}`);
+    if (isTabOperation(op) && !layout.tabs.includes(node)) {
+      throw new Error(`Operation ${op} needs the name of a tab, but ${node} is not one`);
+    }
+    if (!isTabOperation(op) && !layout.nodes.includes(node)) {
+      throw new Error(
+        `Operation ${op} needs an app in a tab, such as ${layout.nodes[0]}, not ${node}`,
+      );
+    }
     requireWhole(`atMs of operation ${op}`, atMs);
   }
   return plan;
 }
 
+/** Names must not leave open what a rule means. */
+function requireTabs(tabs: readonly string[], apps: readonly NodeId[]): void {
+  if (tabs.length === 0) throw new Error('The option tabs needs at least one tab');
+  if (new Set(tabs).size !== tabs.length) throw new Error('Names of tabs must be unique');
+  for (const name of [...tabs, ...apps]) {
+    if (name.includes('/')) throw new Error(`With tabs, the name ${name} cannot contain a slash`);
+  }
+  const both = tabs.find((tab) => apps.includes(tab));
+  if (both !== undefined) throw new Error(`${both} is the name of a tab and of an app`);
+}
+
 /** Everything about the experiment that is data rather than code. */
-export function describeExperiment(experiment: Experiment, plan: readonly PlannedOp[]): Json {
-  const { name, seed, nodes, faults = [], network, files, settle } = experiment;
+export function describeExperiment(
+  experiment: Experiment,
+  plan: readonly PlannedOp[],
+  { nodes }: Layout,
+): Json {
+  const { name, seed, tabs, faults = [], network, files, settle } = experiment;
   const { timers, invariants, allowStrays, only } = experiment;
   return snapshot({
     name,
     seed,
+    tabs,
     nodes,
     plan,
     faults: faults.map(({ policy: { kind, params }, match, window }) => ({

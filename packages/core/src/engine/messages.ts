@@ -96,7 +96,7 @@ export class Messages {
 
   /** Decides what happens to one message on its way to one endpoint. */
   #route({ msgId }: SendRecord, from: EndpointRecord, to: EndpointRecord, sent: number): void {
-    const { nowMs, host, decisions } = this.#run;
+    const { nowMs, host, decisions, layout } = this.#run;
     const laneId = `${from.node}>${to.id}`;
     const lane = this.#lanes.get(laneId) ?? { sent: 0, lastDueMs: 0 };
     this.#lanes.set(laneId, lane);
@@ -110,7 +110,7 @@ export class Messages {
       this.#faults,
       laneId,
       context,
-      (rule) => matchesLink(rule, context.link),
+      (rule) => matchesLink(rule, context.link, layout),
     );
 
     const { guarantees } = host;

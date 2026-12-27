@@ -30,6 +30,7 @@ The first version.
 - **Reports** as text and as a page, with what led to each step.
 - **Replay** of a recorded run, and **shrinking** of a failure to a few steps.
 - **Nodes in memory**, to test logic without a browser.
+- **Several tabs with several apps each**, with the option `tabs`. In memory only for now.
 - **App files that are slow or fail**, with the option `files`, for several apps on one page.
 
 If you used the code from the repository before, these names are new:

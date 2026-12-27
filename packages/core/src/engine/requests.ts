@@ -1,5 +1,6 @@
 import { patternSource, withoutQuery } from '../pattern.js';
 import type { RequestRecord, RequestId, NodeId } from '../protocol.js';
+import type { Layout } from '../tabs.js';
 import type { NetworkRule, RequestLeg } from '../types.js';
 import type { Circumstances, RequestStep, RunContext, ActionOf, Finished } from './context.js';
 
@@ -21,8 +22,8 @@ export class Requests {
   readonly #ids = new Set<RequestId>();
   /** Legs decided so far, by node and leg. */
   readonly #legs = new Map<string, number>();
-  /** The tab that is being told that it goes away. */
-  #leaving: NodeId | undefined;
+  /** The nodes that are being told that their tab goes away. */
+  readonly #leaving = new Set<NodeId>();
 
   constructor(run: RunContext, faults: readonly NetworkRule[] = []) {
     this.#run = run;
@@ -53,7 +54,7 @@ export class Requests {
         const data = { ...describe(request), stray };
         const sent = this.#run.record('request.sent', data, { node, cause });
         // The host decides which requests outlive their tab, and nobody hears the answer.
-        if (this.#leaving !== node) this.#schedule(request, 'request', sent);
+        if (!this.#leaving.has(node)) this.#schedule(request, 'request', sent);
         return node;
       }
       case 'request-handled': {
@@ -65,7 +66,7 @@ export class Requests {
         request.status = action.status;
         const data = { ...describe(request), status: action.status };
         const handled = this.#run.record('request.handled', data, { node, cause });
-        if (this.#leaving !== node) this.#schedule(request, 'response', handled);
+        if (!this.#leaving.has(node)) this.#schedule(request, 'response', handled);
         return node;
       }
       case 'request-abort': {
@@ -100,14 +101,14 @@ export class Requests {
     return { node, cause };
   }
 
-  /** From now on nobody hears the answers that this tab asks for. `forget` follows. */
+  /** From now on nobody hears the answers that this node asks for. `forget` follows. */
   startLeaving(node: NodeId): void {
-    this.#leaving = node;
+    this.#leaving.add(node);
   }
 
   /** Drops the requests of a tab that is gone. */
   forget(node: NodeId): void {
-    this.#leaving = undefined;
+    this.#leaving.delete(node);
     for (const { id, node: owner } of [...this.#open.values()]) {
       if (owner === node) this.#open.delete(id);
     }
@@ -115,7 +116,7 @@ export class Requests {
 
   /** Decides when one leg of a request arrives, or that it is lost. */
   #schedule(request: OpenRequest, leg: RequestLeg, cause: number): void {
-    const { nowMs, decisions } = this.#run;
+    const { nowMs, decisions, layout } = this.#run;
     const { id, node, method, url } = request;
     const laneId = `${node}/${leg}`;
     const index = this.#legs.get(laneId) ?? 0;
@@ -127,7 +128,7 @@ export class Requests {
       this.#faults,
       laneId,
       context,
-      (rule) => matches(rule, request, leg),
+      (rule) => matches(rule, request, leg, layout),
     );
     if (deliveries.length > 1) throw new Error(ONLY_ONCE);
     const lost = deliveries.length === 0;
@@ -149,10 +150,15 @@ function describe({ id, method, url }: RequestRecord) {
   return { request: id, method, url };
 }
 
-function matches({ match = {} }: NetworkRule, request: RequestRecord, leg: RequestLeg): boolean {
+function matches(
+  { match = {} }: NetworkRule,
+  request: RequestRecord,
+  leg: RequestLeg,
+  layout: Layout,
+): boolean {
   const { url } = match;
   return (
-    (match.node ?? request.node) === request.node &&
+    layout.covers(match.node, request.node) &&
     (match.leg ?? leg) === leg &&
     (match.method ?? request.method).toUpperCase() === request.method.toUpperCase() &&
     (url === undefined || new RegExp(patternSource(url)).test(request.url))

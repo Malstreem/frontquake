@@ -6,21 +6,15 @@ interface SentEvent {
   readonly unheard: Omit<UnheardEvent, 'nextListener'>;
   /** `seq` of the latest `event.received` event. Listeners run one after another. */
   received: number | undefined;
-}
-
-interface Listener {
-  readonly name: string;
-  readonly node: NodeId;
-  /** `seq` of the `listener.added` event. */
-  readonly seq: number;
-  readonly atMs: number;
+  nextListener: UnheardEvent['nextListener'];
+  /** The page is gone, so whoever listens later could not have heard it. */
+  isOver: boolean;
 }
 
 /** Events between apps on one page. They are recorded, but the browser delivers them. */
 export class PageEvents {
   readonly #run: RunContext;
   readonly #sent = new Map<EventId, SentEvent>();
-  readonly #listeners: Listener[] = [];
 
   constructor(run: RunContext) {
     this.#run = run;
@@ -37,7 +31,8 @@ export class PageEvents {
         if (this.#sent.has(id)) throw new Error(`Event reused: ${id}`);
         const data = { event: id, name, preview, stray };
         const seq = this.#run.record('event.sent', data, { node, cause });
-        this.#sent.set(id, { unheard: { seq, atMs, node, name }, received: undefined });
+        const unheard = { seq, atMs, node, name };
+        this.#sent.set(id, { unheard, received: undefined, nextListener: null, isOver: false });
         return node;
       }
       case 'event-received': {
@@ -50,8 +45,12 @@ export class PageEvents {
       }
       case 'listen': {
         const { node, name } = action;
-        const seq = this.#run.record('listener.added', { name, stray }, { node, cause });
-        this.#listeners.push({ name, node, seq, atMs });
+        this.#run.record('listener.added', { name, stray }, { node, cause });
+        const page = this.#run.host.sharing(node);
+        for (const sent of this.#sent.values()) {
+          const isMissed = sent.unheard.name === name && page.includes(sent.unheard.node);
+          if (isMissed && !sent.isOver) sent.nextListener ??= { node, atMs };
+        }
         return node;
       }
     }
@@ -66,12 +65,12 @@ export class PageEvents {
   get unheard(): UnheardEvent[] {
     return [...this.#sent.values()]
       .filter(({ received }) => received === undefined)
-      .map(({ unheard }) => {
-        const next = this.#listeners.find(
-          ({ name, seq }) => name === unheard.name && seq > unheard.seq,
-        );
-        return { ...unheard, nextListener: next ? { node: next.node, atMs: next.atMs } : null };
-      });
+      .map(({ unheard, nextListener }) => ({ ...unheard, nextListener }));
+  }
+
+  /** Lets nobody count as late for the events of a tab that is gone. */
+  forget(node: NodeId): void {
+    for (const sent of this.#sent.values()) if (sent.unheard.node === node) sent.isOver = true;
   }
 
   #event(id: EventId): SentEvent {

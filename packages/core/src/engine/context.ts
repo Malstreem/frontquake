@@ -10,6 +10,7 @@ import type {
 } from '../protocol.js';
 import type { TraceEventType, RequestLeg, PlannedOp, NodeHost } from '../types.js';
 import type { EventData } from '../events.js';
+import type { Layout } from '../tabs.js';
 import type { Decisions } from './decisions.js';
 
 /** Where an event in the trace comes from. */
@@ -23,6 +24,7 @@ export interface Origin {
 export interface RunContext {
   readonly host: NodeHost;
   readonly decisions: Decisions;
+  readonly layout: Layout;
   /** Virtual time of the current step. */
   readonly nowMs: number;
   /** Adds an event to the trace and returns its `seq`. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { matchesLink, decide } from '../src/faults.js';
+import { Layout } from '../src/tabs.js';
 import { type FaultPolicy, type FaultRule, duplicate, reorder, delay, drop } from '../src/index.js';
 import { patternSource } from '../src/pattern.js';
 import { stableStringify, snapshot } from '../src/json.js';
@@ -65,8 +66,9 @@ describe('json', () => {
 });
 
 describe('faults', () => {
+  const layout = new Layout({ nodes: ['a', 'b'] });
   const decideAll = (rules: FaultRule[]) =>
-    decide(rules, 1, 'a>b', context, (rule) => matchesLink(rule, context.link));
+    decide(rules, 1, 'a>b', context, (rule) => matchesLink(rule, context.link, layout));
   const run = (...policies: FaultPolicy[]) => decideAll(policies.map((policy) => ({ policy })));
 
   it('delivers immediately without rules', () => {

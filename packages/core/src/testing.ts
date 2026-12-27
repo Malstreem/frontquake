@@ -1,5 +1,5 @@
 import { snapshot } from './json.js';
-import { requireNoTabOperations } from './tabs.js';
+import { requireNoTabOperations, splitNode } from './tabs.js';
 import type {
   EndpointRecord,
   NodeEffects,
@@ -54,9 +54,11 @@ export interface MemoryStorage {
 
 export interface MemoryNodeContext {
   readonly node: NodeId;
+  /** The name of the app without its tab: `cart` for `ann/cart`. */
+  readonly app: string;
   /** Shared by all nodes and never lost, like `localStorage`. */
   readonly storage: MemoryStorage;
-  /** Survives only a reload, like `sessionStorage`. */
+  /** Belongs to the tab and survives only a reload, like `sessionStorage`. */
   readonly session: MemoryStorage;
   open(channel: string, onMessage: (message: Json) => void): MemoryChannel;
   /** Virtual time of the current step. */
@@ -135,7 +137,10 @@ export function createMemoryHost(
   options: {
     /** What reports take as normal for messages. Default: what `BroadcastChannel` promises. */
     readonly guarantees?: TransportGuarantees;
-    /** All nodes are apps on one page: they hear each other's events and can `load` later. */
+    /**
+     * The nodes of a tab are apps on one page: they hear each other's events and can `load`
+     * later. Without the experiment's `tabs`, all nodes are on the same page.
+     */
     readonly sharedPage?: boolean;
     /** Answers requests. Without it, the server cannot be reached. */
     readonly server?: (request: MemoryRequest, nowMs: number) => MemoryAnswer;
@@ -149,7 +154,7 @@ export function createMemoryHost(
   /** What precedes the number in the ids of a node's current life. */
   const lives = new Map<NodeId, string>();
   const storage = createStorage();
-  const sessions = new Map<NodeId, MemoryStorage>();
+  const sessions = new Map<string, MemoryStorage>();
   const apps = new Map<NodeId, MemoryApp>();
   const endpoints = new Map<EndpointId, Endpoint>();
   const counters = new Map<string, number>();
@@ -290,7 +295,9 @@ export function createMemoryHost(
     return { type: 'request-handled', request: id, status: answer?.status ?? null };
   };
 
-  const onPageOf = (node: NodeId): readonly NodeId[] => (sharedPage ? [...started] : [node]);
+  const pageOf = (node: NodeId): string => (sharedPage ? splitNode(node).tab : node);
+  const onPageOf = (node: NodeId): readonly NodeId[] =>
+    sharedPage ? [...started].filter((other) => pageOf(other) === pageOf(node)) : [node];
 
   const emit = (node: NodeId, name: string, detail: Json): void => {
     const id = nextId(node, 'e');
@@ -322,8 +329,9 @@ export function createMemoryHost(
   const load = (node: NodeId): void => {
     const context: MemoryNodeContext = {
       node,
+      app: splitNode(node).app,
       storage,
-      session: sessions.get(node)!,
+      session: sessions.get(pageOf(node))!,
       open: (channel, onMessage) => open(node, channel, onMessage),
       now: () => now,
       setTimer: (work, delayMs) => setTimer(node, work, delayMs),
@@ -377,7 +385,7 @@ export function createMemoryHost(
       controlsFiles = controlFiles;
       started.add(node);
       lives.set(node, life === 1 ? '' : `${life}.`);
-      if (!sessions.has(node)) sessions.set(node, createStorage());
+      if (!sessions.has(pageOf(node))) sessions.set(pageOf(node), createStorage());
       if (sharedPage && loadLater) return [];
       const { effects, error } = step(() => load(node));
       if (!apps.has(node)) throw new Error(`${node} failed to start: ${error}`);
@@ -386,21 +394,35 @@ export function createMemoryHost(
     async leave(node, how, nowMs) {
       now = nowMs;
       const waiting = new Set(requests.keys());
-      const { effects, error } = step(() => how !== 'crash' && app(node).leave?.());
+      const gone = onPageOf(node);
+      const errors: NodeEffects[] = [];
+      const { effects } = step(() => {
+        for (const each of how === 'crash' ? [] : gone) {
+          try {
+            apps.get(each)?.leave?.();
+          } catch (error) {
+            // As in browsers, it does not keep the other apps from being told.
+            errors.push(uncaught(each, String(error)));
+          }
+        }
+      });
       const outliving = [...requests].filter(
         ([id, { keepalive }]) => keepalive && !waiting.has(id),
       );
       const handled = outliving.map(([id, request]) => handle(id, request));
-      unload(node);
-      if (how !== 'reload') sessions.delete(node);
-      return [...effects, ...uncaught(node, error), ...handled];
+      for (const each of gone) unload(each);
+      if (how !== 'reload') sessions.delete(pageOf(node));
+      return [...effects, ...errors.flat(), ...handled];
     },
     sharing: onPageOf,
     async invoke(node, op, args, nowMs) {
       now = nowMs;
       let run: (args: Json) => Json | void;
       if (sharedPage && op === 'load') {
-        if (apps.has(node)) throw new Error(`${node} is already loaded`);
+        if (apps.has(node)) {
+          const reason = `${node} is already loaded`;
+          return { outcome: { status: 'failed', reason }, effects: [] };
+        }
         run = () => load(node);
       } else if (sharedPage && !apps.has(node)) {
         return { outcome: { status: 'failed', reason: `${node} is not loaded` }, effects: [] };

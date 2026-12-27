@@ -22,6 +22,7 @@ export interface MemoryHost extends NodeHost {
 
 export interface MemoryNodeContext {
     readonly node: NodeId;
+    readonly app: string;
     readonly storage: MemoryStorage;
     readonly session: MemoryStorage;
     open(channel: string, onMessage: (message: Json) => void): MemoryChannel;
