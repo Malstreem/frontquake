@@ -1,7 +1,7 @@
 # Architecture
 
 Status: **approved**. The MVP (milestones M1 to M4) is implemented.
-Companions: [DECISIONS.md](DECISIONS.md) (choices and trade-offs, cited as D1, D2, …), [MVP.md](MVP.md) (first milestone), [TIMERS.md](TIMERS.md) (virtual timers), [MICROFRONTENDS.md](MICROFRONTENDS.md) (several apps on one page), [FETCH.md](FETCH.md) (network requests), [SHRINKING.md](SHRINKING.md) (smaller failures), [CRASHES.md](CRASHES.md) (tabs that go away and come back), [FILES.md](FILES.md) (app files that are slow or fail) and [TABS.md](TABS.md) (several tabs with several apps, proposed).
+Companions: [DECISIONS.md](DECISIONS.md) (choices and trade-offs, cited as D1, D2, …), [MVP.md](MVP.md) (first milestone), [TIMERS.md](TIMERS.md) (virtual timers), [MICROFRONTENDS.md](MICROFRONTENDS.md) (several apps on one page), [FETCH.md](FETCH.md) (network requests), [SHRINKING.md](SHRINKING.md) (smaller failures), [CRASHES.md](CRASHES.md) (tabs that go away and come back), [FILES.md](FILES.md) (app files that are slow or fail) and [TABS.md](TABS.md) (several tabs with several apps).
 
 ## 1. Summary
 

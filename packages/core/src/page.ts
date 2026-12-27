@@ -1,6 +1,7 @@
 import { descriptionOf } from './events.js';
 import { SCRIPT, STYLE } from './page-assets.js';
 import { describeOverview, describeRest } from './report.js';
+import { splitNode } from './tabs.js';
 import { type Line, tellStory, namesOf, SERVER, field } from './timeline.js';
 import type { TraceEvent, RunResult, Trace } from './types.js';
 
@@ -107,7 +108,10 @@ function drawLanes(
 ): string {
   const { events } = trace;
   const nodes = namesOf(trace);
-  const xOf = (who: string) => lanes.indexOf(who) * width + width / 2;
+  /** What concerns a whole tab is drawn at its first app. */
+  const laneOf = (who: string) =>
+    lanes.includes(who) ? who : (lanes.find((lane) => splitNode(lane).tab === who) ?? who);
+  const xOf = (who: string) => lanes.indexOf(laneOf(who)) * width + width / 2;
   const rows = new Map(lines.map(({ event }, i) => [event.seq, i * ROW + ROW / 2]));
   const height = lines.length * ROW;
   const shapes: string[] = [];

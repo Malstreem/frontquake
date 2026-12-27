@@ -2,7 +2,7 @@ export assertPassed: (result: RunResult, options?: ReportOptions) => void;
 
 export compareTraces: (expected: Trace, actual: Trace) => TraceComparison;
 
-export converged: (select?: (state: Json) => Json) => Invariant;
+export converged: (options?: ((state: Json) => Json) | { readonly app?: string; readonly select?: (state: Json) => Json; }) => Invariant;
 
 export delay: (params: { readonly minMs: number; readonly maxMs: number; readonly probability?: number; }) => FaultPolicy;
 
@@ -22,6 +22,7 @@ export interface Experiment {
     readonly name: string;
     readonly seed: number;
     readonly nodes: readonly NodeId[];
+    readonly tabs?: readonly string[];
     readonly workload: (rng: Rng, nodes: readonly NodeId[]) => readonly PlannedOp[];
     readonly faults?: readonly FaultRule[];
     readonly network?: {

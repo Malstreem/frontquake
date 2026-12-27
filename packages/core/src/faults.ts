@@ -1,6 +1,7 @@
 import { stableStringify } from './json.js';
 import { createRng } from './rng.js';
 import type { NodeId } from './protocol.js';
+import type { Layout } from './tabs.js';
 import type { FaultContext, FaultVerdict, FaultPolicy, FaultRule, Link } from './types.js';
 
 export const DELIVER_NOW: FaultVerdict = { deliveries: [{ delayMs: 0 }], mayOvertake: false };
@@ -82,7 +83,10 @@ export function reorder(params: {
   };
 }
 
-/** Cuts a node off: during the window, nothing it sends arrives, and nothing reaches it. */
+/**
+ * Cuts a tab or a node off: during the window, nothing it sends arrives, and nothing reaches it.
+ * The apps of a tab still reach each other.
+ */
 export function isolate(node: NodeId, window?: FaultRule['window']): readonly FaultRule[] {
   return [{ from: node }, { to: node }].map((match) => ({
     policy: drop({ probability: 1 }),
@@ -133,10 +137,8 @@ function isOpen(window: FaultRule['window'], nowMs: number): boolean {
   return !window || (nowMs >= window.fromMs && nowMs < window.untilMs);
 }
 
-export function matchesLink({ match = {} }: FaultRule, link: Link): boolean {
-  return (['from', 'to', 'channel'] satisfies (keyof Link)[]).every(
-    (field) => match[field] === undefined || match[field] === link[field],
-  );
+export function matchesLink({ match = {} }: FaultRule, link: Link, layout: Layout): boolean {
+  return layout.coversLink(match, link) && (match.channel ?? link.channel) === link.channel;
 }
 
 function postpone(verdict: FaultVerdict, byMs: number): FaultVerdict['deliveries'] {

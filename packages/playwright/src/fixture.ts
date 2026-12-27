@@ -19,7 +19,8 @@ import { type BrowserContext, test as base } from '@playwright/test';
 import { writeFile, readFile } from 'node:fs/promises';
 import { type PageHostOptions, createPageHost } from './host.js';
 
-export interface PageExperiment extends Experiment, PageHostOptions {
+/** Real pages cannot have `tabs` with several apps yet. */
+export interface PageExperiment extends Omit<Experiment, 'tabs'>, PageHostOptions {
   /** Requests by `fetch` and `XMLHttpRequest` are always controlled, also without this option. */
   readonly network?: NonNullable<Experiment['network']> & NonNullable<PageHostOptions['network']>;
   /** Prepares the fresh browser context, for example to mock requests or sign in. */

@@ -140,8 +140,8 @@ export interface NodeHost {
   /** Starts a node, or starts it again after `leave`. */
   start(node: NodeId, options: StartOptions): Promise<NodeEffects>;
   /**
-   * Takes a tab away as a complete step, and returns what the app did when it was told. After a
-   * `reload`, `start` follows at once. Requests that outlive the tab reach the server before
+   * Takes the tab of a node away as a complete step, with every node that shares it, and returns
+   * what the apps did when they were told. After a `reload`, `start` follows at once for each. Requests that outlive the tab reach the server before
    * this resolves, and the reply contains `request-handled` for them.
    */
   leave(node: NodeId, how: Leaving, nowMs: number): Promise<NodeEffects>;
@@ -233,6 +233,12 @@ export interface Experiment {
   readonly name: string;
   readonly seed: number;
   readonly nodes: readonly NodeId[];
+  /**
+   * Opens several tabs that each have all of `nodes` as apps. The nodes of the run are then called
+   * `ann/cart` and so on. Operations of an app name such a node, and `close`, `crash`, `reload`
+   * and `open` name the tab. A fault rule can name a node, a tab, or an app in every tab.
+   */
+  readonly tabs?: readonly string[];
   /** Expanded in full before the run, so the plan is plain data. */
   readonly workload: (rng: Rng, nodes: readonly NodeId[]) => readonly PlannedOp[];
   /** Applied in order, each transforming the previous rule's verdict. Default: none. */

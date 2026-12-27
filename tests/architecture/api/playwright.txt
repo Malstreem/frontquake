@@ -106,7 +106,7 @@ export interface PageApp {
     readonly optional?: boolean;
 }
 
-export interface PageExperiment extends Experiment, PageHostOptions {
+export interface PageExperiment extends Omit<Experiment, 'tabs'>, PageHostOptions {
     readonly network?: NonNullable<Experiment['network']> & NonNullable<PageHostOptions['network']>;
     readonly prepareContext?: (context: BrowserContext) => Promise<unknown>;
 }

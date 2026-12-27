@@ -17,7 +17,7 @@ import {
   type Json,
 } from './protocol.js';
 import { EventQueue } from './queue.js';
-import { type TabOperation, isTabOperation } from './tabs.js';
+import { type TabOperation, isTabOperation, Layout } from './tabs.js';
 import { fingerprint, Recorder } from './trace.js';
 import type {
   TraceEventType,
@@ -51,6 +51,7 @@ export async function runExperiment(experiment: Experiment, host: NodeHost): Pro
 class Run implements RunContext {
   readonly host: NodeHost;
   readonly decisions: Decisions;
+  readonly layout: Layout;
   readonly #experiment: Experiment;
   readonly #maxSteps: number;
 
@@ -67,6 +68,8 @@ class Run implements RunContext {
   readonly #started = new Set<NodeId>();
   /** How many times each node has started. */
   readonly #lives = new Map<NodeId, number>();
+  /** Nodes whose app the workload loads. */
+  readonly #loadedLater = new Set<NodeId>();
   readonly #operations: OpRecord[] = [];
 
   readonly #violations: Violation[] = [];
@@ -81,6 +84,7 @@ class Run implements RunContext {
     this.host = host;
     this.#maxSteps = maxStepsOf(experiment);
     this.decisions = new Decisions(experiment);
+    this.layout = new Layout(experiment);
     this.#messages = new Messages(this, experiment.faults);
     this.#timers = new Timers(this);
     this.#requests = new Requests(this, experiment.network?.faults);
@@ -93,8 +97,8 @@ class Run implements RunContext {
     const { name, seed } = this.#experiment;
     let config: Json = null;
     try {
-      const plan = planOf(this.#experiment);
-      config = describeExperiment(this.#experiment, plan);
+      const plan = planOf(this.#experiment, this.layout);
+      config = describeExperiment(this.#experiment, plan, this.layout);
       this.record('experiment.started', { config: fingerprint(config) });
       await this.#drive(plan);
     } catch (error) {
@@ -197,16 +201,19 @@ class Run implements RunContext {
   // ---- Lifecycle --------------------------------------------------------------
 
   async #drive(plan: readonly PlannedOp[]): Promise<void> {
-    const { nodes, settle, timers } = this.#experiment;
+    const { settle, timers } = this.#experiment;
+    const { nodes, tabs } = this.layout;
 
     this.#enter('booting');
+    for (const { node, op } of plan) if (op === LOAD) this.#loadedLater.add(node);
     const inOrder = [...plan].sort((a, b) => a.atMs - b.atMs);
     for (const node of nodes) {
-      const first = inOrder.find((op) => op.node === node && isTabOperation(op.op));
+      const first = inOrder.find(
+        (op) => op.node === this.layout.tabOf(node) && isTabOperation(op.op),
+      );
       if (first?.op === 'open') continue;
       const cause = this.record('node.registered', null, { node });
-      const loadLater = plan.some((op) => op.node === node && op.op === LOAD);
-      await this.#start(node, loadLater, cause);
+      await this.#start(node, cause);
       await this.#observePage({ node, cause });
       await this.#messages.flushDiscards();
     }
@@ -221,9 +228,10 @@ class Run implements RunContext {
     if (completed) {
       this.#enter('settling');
       this.decisions.active = false;
+      const targets = isTabOperation(settle?.op ?? '') ? tabs : nodes;
       for (let round = 0; completed && round < (settle?.rounds ?? 0); round++) {
-        for (const node of nodes) {
-          if (!this.#started.has(node)) continue;
+        for (const node of targets) {
+          if (!this.#isOpen(node)) continue;
           const op = { atMs: this.#nowMs, node, op: settle!.op };
           this.schedule(op.atMs, { type: 'op', op });
         }
@@ -335,32 +343,48 @@ class Run implements RunContext {
     return outcome;
   }
 
-  async #changeTab(node: NodeId, how: TabOperation, cause: number): Promise<OpOutcome> {
-    if (this.host.sharing(node).some((other) => other !== node)) {
-      throw new Error(`${node} shares its page, so the operation ${how} is not supported`);
+  async #changeTab(tab: string, how: TabOperation, cause: number): Promise<OpOutcome> {
+    const nodes = this.layout.nodesOf(tab);
+    const [first] = nodes as [NodeId];
+    const page = this.host.sharing(first);
+    if (page.some((node) => !nodes.includes(node))) {
+      throw new Error(`${tab} shares its page, so the operation ${how} is not supported`);
     }
-    const isOpen = this.#started.has(node);
+    const isOpen = this.#isOpen(tab);
     if (isOpen === (how === 'open')) {
-      return { status: 'failed', reason: `${node} is ${isOpen ? 'already open' : 'closed'}` };
+      return { status: 'failed', reason: `${tab} is ${isOpen ? 'already open' : 'closed'}` };
     }
     if (how !== 'open') {
-      this.#requests.startLeaving(node);
-      this.apply(await this.host.leave(node, how, this.#nowMs), cause);
-      this.#forget(node);
-      this.record('node.closed', { how }, { node, cause });
+      if (nodes.some((node) => !page.includes(node))) {
+        throw new Error(`The host does not keep the apps of ${tab} on one page`);
+      }
+      for (const node of nodes) this.#requests.startLeaving(node);
+      this.apply(await this.host.leave(first, how, this.#nowMs), cause);
+      for (const node of nodes) {
+        this.#forget(node);
+        this.record('node.closed', { how }, { node, cause });
+      }
     }
     if (how === 'open' || how === 'reload') {
-      await this.#start(node, false, this.record('node.opened', null, { node, cause }));
+      for (const node of nodes) {
+        await this.#start(node, this.record('node.opened', null, { node, cause }));
+      }
     }
     return { status: 'ok' };
   }
 
-  async #start(node: NodeId, loadLater: boolean, cause: number): Promise<void> {
+  #isOpen(name: NodeId | string): boolean {
+    return this.#started.has(name) || this.layout.nodesOf(name).some((n) => this.#started.has(n));
+  }
+
+  async #start(node: NodeId, cause: number): Promise<void> {
     const life = (this.#lives.get(node) ?? 0) + 1;
     this.#lives.set(node, life);
     // Before it has started, because a node that fails to start must be stopped too.
     this.#started.add(node);
     const controlFiles = this.#experiment.files !== undefined;
+    // A page that comes back asks for its apps by itself.
+    const loadLater = life === 1 && this.#loadedLater.has(node);
     const options = { loadLater, nowMs: this.#nowMs, life, ...(controlFiles && { controlFiles }) };
     this.apply(await this.host.start(node, options), cause);
   }
@@ -374,6 +398,7 @@ class Run implements RunContext {
       this.#timers,
       this.#requests,
       this.#files,
+      this.#pageEvents,
     ]) {
       part.forget(node);
     }
@@ -400,9 +425,10 @@ class Run implements RunContext {
     return effects.length > 0;
   }
 
-  /** Reads the state of every node that a step on this node can have changed, and the server. */
+  /** Reads the state of every node that a step here can have changed, and the server. */
   async #observePage({ node, cause }: Finished): Promise<void> {
-    for (const other of this.host.sharing(node)) {
+    const [first = node] = this.layout.nodesOf(node);
+    for (const other of this.host.sharing(first)) {
       if (this.#started.has(other)) await this.#observations.observe(other, cause);
     }
     await this.#observations.observeServer(cause);

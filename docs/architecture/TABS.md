@@ -1,6 +1,6 @@
 # Several tabs with several apps each
 
-Status: **proposed**, waiting for review. Nothing of it is implemented.
+Status: **approved**. The engine and in-memory nodes can do it (P1). Real pages follow in P2.
 Read [MICROFRONTENDS.md](MICROFRONTENDS.md) and [CRASHES.md](CRASHES.md) first. This design joins the two.
 
 ## 1. The problem
@@ -82,7 +82,7 @@ const result = await frontquake.run({
 - **In fault rules**, `ann/cart` is one app, `cart` is that app in every tab, and `ann` is every app of that tab. So a tab and an app may not have the same name, and neither may contain a `/`.
 - **For messages, a rule that names a tab** concerns what leaves or enters the tab, not what its apps tell each other. That keeps `isolate('ann')` true to its name.
 - **`observe`, `operations` and `ready`** get the name of the app, as today, so they can be reused. `url` can be a function of the tab.
-- **`converged({ app })`** compares only the nodes of one app.
+- **`converged({ app })`** compares only the nodes of one app, and `select` can pick a part of their state. An app that no tab has is an error, because the check would always pass.
 - **`tabs: ['ann']`** is useful too: it is one page with several apps that can close, crash and reload, which is refused today.
 
 ## 4. How it works
@@ -90,7 +90,7 @@ const result = await frontquake.run({
 - **Steps still belong to a page**, and one step at a time still holds. After a step, the engine reads the state of the apps on that page only.
 - **Tabs open one after the other**, in the order of `tabs`, and the apps of each in the order of `nodes`.
 - **A tab goes away as a whole**, in one step. The trace has one `node.closed` for each of its apps.
-- **A reopened tab** loads its apps as the page asks for them, without waiting for a `load` from the workload.
+- **A tab that opens for the first time**, at the start or later, holds back the apps for which the workload has a `load`. **A tab that comes back** loads its apps as the page asks for them, without waiting.
 - **A tab that opens during the run** has its files under the fault rules from the very first one. If that one is lost, the tab stays blank until it is reloaded, as for a real user.
 - **`load` fails** if the app is already there or its tab is closed. It no longer ends the run.
 - **Ids** contain the whole name, such as `ann/cart/f1`, and after a restart `ann/cart/2.f1`.
@@ -103,7 +103,7 @@ const result = await frontquake.run({
 | `NodeHost` | `leave` takes away a whole page, and `sharing` answers for the page of a node |
 | Trace | No new events. The configuration in the header names the tabs |
 | `converged` | Also accepts `{ app }` |
-| In-memory nodes | Tabs with several apps, so that the engine can be tested without a browser |
+| In-memory nodes | Tabs with several apps, so that the engine can be tested without a browser. A node also learns the name of its `app` |
 | Page runtime | None, so `PROTOCOL_VERSION` stays 7 |
 
 For users, the API only grows. Experiments without `tabs` keep their names, ids and traces, apart from a second `load`, which now fails instead of ending the run.
@@ -123,13 +123,13 @@ Each step is one pull request with its own tests.
 
 | Step | Contents | Done when |
 |---|---|---|
-| P1. Core | `tabs`, names in rules and operations, whole tabs that go away, the right listener in reports, `converged({ app })`, in-memory nodes | For many seeds: runs repeat, nothing reaches an app whose tab is closed, and failures shrink. Old experiments give the same traces |
+| P1. Core. **Done** | `tabs`, names in rules and operations, whole tabs that go away, the right listener in reports, `converged({ app })`, in-memory nodes | For many seeds: runs repeat, nothing reaches an app whose tab is closed, and failures shrink. Old experiments give the same traces |
 | P2. Playwright | Several real pages with apps, ids of files after a restart, closing and reloading | One seed gives the same trace in 20 of 20 runs, for each way a tab can go away, and also if its first file is lost |
 | P3. Example and guide | The shop in two tabs, in one version whose late cart shows an old number, and one that asks for it. An old and a new version side by side | The broken one fails, shrinks and replays, and the correct one passes |
 
-## 7. Decisions to make
+## 7. Decisions made
 
-| | Question | Proposal |
+| | Question | Decision |
 |---|---|---|
 | 1 | A new option `tabs`, or full names in `nodes`? | `tabs`. Shorter, and a typo is an error |
 | 2 | May tabs have different apps? | Not at first. `optional` covers most cases |
