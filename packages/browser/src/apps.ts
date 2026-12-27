@@ -1,7 +1,5 @@
-import type { AppConfig, EventId, NodeId } from '@frontquake/core/protocol';
+import { type AppConfig, type EventId, UNKNOWN_NODE, type NodeId } from '@frontquake/core/protocol';
 
-/** Owner of code that belongs to no app we know. */
-const UNKNOWN = 'unknown';
 /** Name of the function every listener runs in. Frames beyond it belong to the sender. */
 const BOUNDARY = '__frontquakeListener';
 const MAX_FRAMES = 200;
@@ -85,7 +83,7 @@ export class Apps {
         }
       }
     }
-    return context?.node ?? this.#rest ?? UNKNOWN;
+    return context?.node ?? this.#rest ?? UNKNOWN_NODE;
   }
 
   #ownerOf(url: string): NodeId | undefined {

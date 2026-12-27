@@ -12,6 +12,9 @@ export type EventId = string;
 export type RequestId = string;
 export type FileId = string;
 
+/** Owner of code that belongs to no app we know. */
+export const UNKNOWN_NODE: NodeId = 'unknown';
+
 export type Json =
   null | boolean | number | string | readonly Json[] | { readonly [key: string]: Json };
 

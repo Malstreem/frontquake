@@ -14,6 +14,7 @@ import {
   type RequestId,
   RUNTIME_GLOBAL,
   type TimerId,
+  type FileId,
   BOOT_STEP,
 } from '@frontquake/core/protocol';
 import type { BrowserContext, Disposable, Page } from '@playwright/test';
@@ -110,7 +111,8 @@ const runtimeScript = readFileSync(
 );
 let runs = 0;
 
-const FILES_LATER = 'The option files works only with nodes in memory so far';
+const FILES_NEED_APPS =
+  'The option files works only with apps. For a page with one app, use apps: { name: {} }';
 
 /** Loads an app on a shared page. */
 const LOAD = 'load';
@@ -186,11 +188,11 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
   const open = async (
     node: NodeId,
     configs: RuntimeConfig['apps'],
-    { nowMs, life }: Pick<StartOptions, 'nowMs' | 'life'>,
+    { controlFiles, nowMs, life }: Omit<StartOptions, 'loadLater'>,
   ): Promise<PageNode> => {
     const reloading = nodes.get(node);
     const page = reloading?.page ?? (await context.newPage());
-    const loader = apps && new Loader(page, configs);
+    const loader = apps && new Loader(page, configs, { controlFiles: controlFiles === true });
     page.setDefaultTimeout(timeoutMs);
     const config: RuntimeConfig = {
       apps: configs,
@@ -234,8 +236,8 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
     if (!loader) return;
     loader.check();
     for (const [node, { code, ready }] of Object.entries(apps!)) {
-      const isHere = code === undefined ? nodes.has(node) : loader.has(node);
-      if (!isHere || loaded.has(node)) continue;
+      const hasCome = code !== undefined || nodes.has(node);
+      if (!hasCome || !loader.has(node) || loaded.has(node)) continue;
       if (ready) await limit(ready(page), `ready() for ${node}`);
       loaded.add(node);
     }
@@ -247,12 +249,30 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
     await greet(pageNode);
   };
 
+  /** Ends a step of a page, and reports the files that it wants by now. */
+  const end = async (pageNode: PageNode, step: number): Promise<NodeEffects> =>
+    withFiles(pageNode, await command(pageNode, 'endStep', step));
+
   /** Lets an app load as the rest of an open step. */
   const load = async (pageNode: PageNode, node: NodeId, step: number): Promise<NodeEffects> => {
     allowed.add(node);
     pageNode.loader!.allow(node);
     await finish(pageNode);
-    return command(pageNode, 'endStep', step);
+    return end(pageNode, step);
+  };
+
+  /** Lets a file arrive or fail as a complete step. */
+  const settleFile = async (
+    how: 'release' | 'lose',
+    file: FileId,
+    nowMs: number,
+  ): Promise<NodeEffects> => {
+    const pageNode = find(nodeOf(file));
+    const step = ++pageNode.step;
+    await command(pageNode, 'beginStep', step, nowMs);
+    await limit(pageNode.loader![how](file), `Loading ${file}`);
+    await finish(pageNode);
+    return end(pageNode, step);
   };
 
   /** Runs a command that is a complete step. */
@@ -264,7 +284,7 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
     const pageNode = find(nodeOf(id));
     const effects = await command(pageNode, name, ++pageNode.step, id, nowMs);
     await greet(pageNode);
-    return effects;
+    return withFiles(pageNode, effects);
   };
 
   return {
@@ -276,10 +296,10 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
       startDate: startDate.toISOString(),
     },
 
-    async start(node, { loadLater, controlFiles, nowMs, life }) {
-      if (controlFiles) throw new Error(FILES_LATER);
+    async start(node, { loadLater, ...options }) {
       if (!appConfigs) {
-        const opened = await open(node, [{ node }], { nowMs, life });
+        if (options.controlFiles) throw new Error(FILES_NEED_APPS);
+        const opened = await open(node, [{ node }], options);
         if (ready) await limit(ready(opened.page), `ready() for ${node}`);
         return command(opened, 'endStep', BOOT_STEP);
       }
@@ -290,15 +310,15 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
       if (shared) {
         nodes.set(node, shared);
         if (comesWithPage) await finish(shared);
-        if (comesWithPage || loadLater) return [];
+        if (comesWithPage || loadLater) return withFiles(shared, []);
         const step = ++shared.step;
         await command(shared, 'beginStep', step, 0);
         return load(shared, node, step);
       }
-      const opened = await open(node, appConfigs, { nowMs, life });
+      const opened = await open(node, appConfigs, options);
       if (!comesWithPage && !loadLater) return load(opened, node, BOOT_STEP);
       await finish(opened);
-      return command(opened, 'endStep', BOOT_STEP);
+      return end(opened, BOOT_STEP);
     },
 
     async leave(node, how, nowMs) {
@@ -343,14 +363,14 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
       if (pageNode.page.isClosed()) throw new Error(`The page of ${node} closed during ${op}`);
       // It may have opened a part of the page that needs more code.
       if (pageNode.loader) await finish(pageNode);
-      return { outcome, effects: await command(pageNode, 'endStep', step) };
+      return { outcome, effects: await end(pageNode, step) };
     },
 
     async deliver(to, msgId, { keep, nowMs }) {
       const pageNode = find(nodeOf(to));
       const effects = await command(pageNode, 'deliver', ++pageNode.step, to, msgId, keep, nowMs);
       await greet(pageNode);
-      return effects;
+      return withFiles(pageNode, effects);
     },
 
     fire: (timer, nowMs) => move('fire', timer, nowMs),
@@ -358,8 +378,8 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
     answer: (request, nowMs) => move('answer', request, nowMs),
     fail: (request, nowMs) => move('fail', request, nowMs),
 
-    loadFile: () => Promise.reject(new Error(FILES_LATER)),
-    failFile: () => Promise.reject(new Error(FILES_LATER)),
+    loadFile: (file, nowMs) => settleFile('release', file, nowMs),
+    failFile: (file, nowMs) => settleFile('lose', file, nowMs),
 
     async discard(to, msgId) {
       await command(find(nodeOf(to)), 'discard', to, msgId);
@@ -378,7 +398,7 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
       const pageNode = nodes.get(node);
       nodes.delete(node);
       if (pageNode) await limit(pageNode.page.close(), `Closing ${node}`);
-      if (allowed.has(node) && !loaded.has(node) && !apps![node]!.optional) {
+      if (allowed.has(node) && !pageNode?.loader?.mayHaveAsked(node) && !apps![node]!.optional) {
         throw new Error(
           `The page never asked for its code: ${String(apps![node]!.code)}. ` +
             'If not every run opens this app, set optional: true.',
@@ -389,11 +409,19 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
     async quiet() {
       await sleep(quietMs);
       const effects = await Promise.all(
-        [...nodes.values()].map((node) => command(node, 'takeActions')),
+        [...nodes.values()].map(async (node) =>
+          withFiles(node, await command(node, 'takeActions')),
+        ),
       );
       return effects.flat() satisfies NodeEffects;
     },
   };
+}
+
+/** Adds the files that a page has wanted since it was last asked. */
+function withFiles({ loader }: PageNode, effects: NodeEffects): NodeEffects {
+  const files = loader?.takeAsked() ?? [];
+  return [...effects, ...files.map((file) => ({ type: 'file', file }) as const)];
 }
 
 function describeNetwork({ uncontrolled = [] }: NonNullable<PageHostOptions['network']> = {}) {
@@ -413,7 +441,7 @@ async function attempt(work: Promise<unknown>): Promise<OpOutcome> {
   }
 }
 
-/** Ids of endpoints, timers and requests start with their node. */
-function nodeOf(id: EndpointId | TimerId | RequestId): NodeId {
+/** Ids of endpoints, timers, requests and files start with their node. */
+function nodeOf(id: EndpointId | TimerId | RequestId | FileId): NodeId {
   return id.slice(0, id.lastIndexOf('/'));
 }
