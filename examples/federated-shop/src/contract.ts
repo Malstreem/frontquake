@@ -3,10 +3,18 @@
  * a repository each would publish this file as a small package.
  */
 export interface ShopEvents {
-  /** From the catalogue: put the product with this name in the cart. */
-  'cart:add': string;
+  /** From the catalogue: put this in the cart. May come again, with the same id. */
+  'cart:add': Item;
   /** From the cart: it is empty, and listens from now on. */
   'cart:ready': null;
+}
+
+/** One thing that a customer has added. */
+export interface Item {
+  /** Different for each click in any tab. Starts with the time, so sorting by it gives the order. */
+  readonly id: string;
+  /** Of the product. */
+  readonly name: string;
 }
 
 /** What every app offers to the shell. */

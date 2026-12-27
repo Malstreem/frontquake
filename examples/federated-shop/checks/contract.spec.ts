@@ -6,10 +6,14 @@ import { type Page, expect, test } from '@playwright/test';
  */
 async function openWithout(page: Page, missing: string) {
   await page.route(`**/${missing}/remoteEntry.js`, (route) => route.abort());
-  await page.goto('/');
+  await page.goto('/?tab=a');
 }
 
-const announce = (page: Page, name: string, detail: string | null) =>
+const announce = (
+  page: Page,
+  name: string,
+  detail: { readonly id: string; readonly name: string } | null,
+) =>
   page.evaluate(
     ([type, value]) => {
       window.dispatchEvent(new CustomEvent(type, { detail: value }));
@@ -34,16 +38,21 @@ test('the cart says when it is ready and shows what is announced', async ({ page
   await openWithout(page, 'catalogue');
   await expect(page.getByRole('heading', { name: 'Cart' })).toBeVisible();
   await expect.poll(heard).toEqual([['cart:ready', null]]);
-  await announce(page, 'cart:add', 'Tea');
-  await expect(page.getByRole('listitem')).toHaveText(['Tea']);
+  await announce(page, 'cart:add', { id: '2 a', name: 'Tea' });
+  await announce(page, 'cart:add', { id: '1 a', name: 'Cocoa' });
+  // The catalogue may announce it again.
+  await announce(page, 'cart:add', { id: '2 a', name: 'Tea' });
+  await expect(page.getByRole('listitem')).toHaveText(['Cocoa', 'Tea']);
 });
 
 test('the catalogue announces what is added, and again when a cart is ready', async ({ page }) => {
   const heard = await record(page);
   await openWithout(page, 'cart');
   await page.getByRole('button', { name: 'Add Tea' }).click();
-  expect(await heard()).toEqual([['cart:add', 'Tea']]);
+  const tea = ['cart:add', { id: expect.stringMatching(/^\d+ a$/) as unknown, name: 'Tea' }];
+  expect(await heard()).toEqual([tea]);
   await announce(page, 'cart:ready', null);
-  expect((await heard()).slice(-1)).toEqual([['cart:add', 'Tea']]);
+  const [first, , again] = await heard();
+  expect(again).toEqual(first);
   expect(await heard()).toHaveLength(3);
 });

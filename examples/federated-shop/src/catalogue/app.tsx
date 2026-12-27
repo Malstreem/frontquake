@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import { announce, type App, hear } from '../contract';
+import { type Item, announce, type App, hear } from '../contract';
 
 const PRODUCTS = ['Tea', 'Coffee', 'Cocoa'];
 
@@ -12,9 +12,12 @@ function Catalogue({ onAdd }: { readonly onAdd: (name: string) => void }) {
 }
 
 export const mount: App['mount'] = (element) => {
-  const variant = new URLSearchParams(location.search).get('variant') ?? 'resend';
-  const added: string[] = [];
-  const send = (name: string) => announce('cart:add', name);
+  const params = new URLSearchParams(location.search);
+  const variant = params.get('variant') ?? 'resend';
+  // Tests name their tabs, because something random would make each run different.
+  const tab = params.get('tab') ?? crypto.randomUUID();
+  const added: Item[] = [];
+  const send = (item: Item) => announce('cart:add', item);
 
   // In the variant `once` this is missing. It is broken: an item is lost if the cart has not
   // loaded yet, because nobody hears the event.
@@ -24,8 +27,9 @@ export const mount: App['mount'] = (element) => {
   root.render(
     <Catalogue
       onAdd={(name) => {
-        added.push(name);
-        send(name);
+        const item = { id: `${Date.now()} ${tab}`, name };
+        added.push(item);
+        send(item);
       }}
     />,
   );

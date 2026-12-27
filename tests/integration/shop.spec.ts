@@ -35,7 +35,7 @@ function shop(
   return {
     name: `shop ${variant}`,
     seed,
-    url: `http://localhost:4319/?variant=${variant}`,
+    url: `http://localhost:4319/?tab=a&variant=${variant}`,
     nodes: ['shell', 'cart', 'catalogue'],
     apps: {
       shell: {},
