@@ -10,10 +10,7 @@ import {
   drop,
 } from '@frontquake/core';
 import { type PageExperiment, type PageRunResult, expect, test } from '@frontquake/playwright';
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
-
-const CART = join(import.meta.dirname, '../../examples/federated-shop/dist/cart');
+import { serveCart } from './deploy.js';
 
 /** What the page shows. */
 interface Shown {
@@ -52,7 +49,7 @@ function shop(
   return {
     name: `shop, shell ${shell}`,
     seed,
-    url: `http://localhost:4319/?shell=${shell}`,
+    url: `http://localhost:4319/?tab=a&shell=${shell}`,
     nodes: ['shell', 'cart', 'catalogue'],
     // The rest belongs to the shell, such as `remoteEntry.js`.
     apps: {
@@ -121,10 +118,7 @@ test.describe('a page whose files are slow or lost', () => {
   });
 });
 
-/**
- * Puts a new version of the cart online in the middle of a run. As in most builds, its file gets
- * a new name, and the old one is gone.
- */
+/** Puts a new version of the cart online in the middle of a run. */
 function shopWithDeploy(shell: 'once' | 'again', seed: number): PageExperiment {
   let isDeployed = false;
   return shop(shell, seed, {
@@ -138,15 +132,7 @@ function shopWithDeploy(shell: 'once' | 'again', seed: number): PageExperiment {
     prepareContext: async (context) => {
       // Every run starts with the old version.
       isDeployed = false;
-      await context.route('**/cart/*.js', async (route) => {
-        const file = new URL(route.request().url()).pathname.slice('/cart/'.length);
-        if (!isDeployed) return route.fallback();
-        if (file === 'cart-app.js') return route.fulfill({ status: 404 });
-        // Not from the server, which would say that the old file did not change.
-        const old = await readFile(join(CART, file.replace('.v2', '')), 'utf8');
-        const body = old.replace('"cart-app"', '"cart-app.v2"').replace('"Cart"', '"New cart"');
-        return route.fulfill({ contentType: 'text/javascript', body });
-      });
+      await serveCart(context, () => isDeployed);
     },
   });
 }

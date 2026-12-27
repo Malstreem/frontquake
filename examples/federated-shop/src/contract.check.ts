@@ -7,8 +7,8 @@ type Keeps<Contract, Implementation extends Contract> = Implementation;
 export type Apps = [Keeps<App, typeof cart>, Keeps<App, typeof catalogue>];
 
 export function mistakes() {
-  // @ts-expect-error The name of a product is a text.
+  // @ts-expect-error An item needs an id.
   announce('cart:add', { name: 'Tea' });
   // @ts-expect-error No app knows this event.
-  announce('cart:added', 'Tea');
+  announce('cart:added', null);
 }

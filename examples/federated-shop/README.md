@@ -4,7 +4,7 @@ A shop made of three apps on one page: a shell, a catalogue and a cart. Module F
 
 It shows two kinds of tests for microfrontends:
 
-- **Problems that depend on timing.** Frontquake finds these, for a [cart that loads too late](../../tests/integration/shop.spec.ts) and for [files that are lost or replaced by a deploy](../../tests/integration/files.spec.ts).
+- **Problems that depend on timing.** Frontquake finds these, for a [cart that loads too late](../../tests/integration/shop.spec.ts), for [files that are lost or replaced by a deploy](../../tests/integration/files.spec.ts), and for [two tabs that must show the same cart](../../tests/integration/shop-tabs.spec.ts).
 - **Problems that happen every time.** These need no Frontquake. The [checks](checks) find them with Playwright and the compiler, and you can copy them.
 
 ## Broken on purpose
@@ -14,9 +14,12 @@ The page is correct unless its address asks for a broken version:
 | Address | What is broken |
 |---|---|
 | `/?variant=once` | The catalogue announces each item once. If the cart loads later, the item is lost |
+| `/?cart=listens` | The cart does not ask other tabs what is in the cart. If it loads late, it misses what was added there |
 | `/?shell=once` | The shell loads each app once. If a file is lost, a part of the page stays empty |
 
 The correct shell tells the user and [tries again](src/shell/load.ts). It loads the apps by hand, because webpack's own `import()` never asks again for a `remoteEntry.js` that failed.
+
+Tests also give each tab a name, such as `/?tab=ann`. Without it, the shop picks a random one, and no two runs would be the same.
 
 ## The checks
 

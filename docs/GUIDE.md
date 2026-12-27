@@ -43,7 +43,7 @@ How to describe an experiment, read its result, and test different kinds of apps
 | `name`, `seed` | Identify the run. The same seed makes the same decisions |
 | `url` | Page to open for each node, as text or a function of the node's name |
 | `nodes` | Names of the tabs, or of the apps on one page |
-| `tabs` | Opens [several tabs that each have all the apps](#limits-of-apps). Only with `apps` |
+| `tabs` | Opens [several tabs that each have all the apps](#the-same-apps-in-several-tabs). Only with `apps` |
 | `apps`, `events` | Only for [several apps on one page](#several-apps-on-one-page) |
 | `operations` | What can be done on a page, by name, using the normal Playwright API. `close`, `crash`, `reload` and `open` are [built in](#tabs-that-close-crash-and-come-back) |
 | `observe` | Reads the state of a page that invariants will see. Must return plain JSON |
@@ -249,8 +249,8 @@ FAILED  shop once  seed=1
   everyItemInCart: added [Tea], the cart shows []
 
   Events that nobody was listening for: 2.
-    #25 cart:add from catalogue at 1000ms, cart started to listen at 1420ms
-    #30 cart:ready from cart at 1420ms, nobody listened later either
+    #13 cart:add from catalogue at 1000ms, cart started to listen at 1420ms
+    #20 cart:ready from cart at 1420ms, nobody listened later either
 ```
 
 In the other variant, the catalogue sends its items again when the cart says that it is ready, so the load order no longer matters. The [experiments](../tests/integration/shop.spec.ts) cover both. The shop also has [checks to copy](../examples/federated-shop/README.md) for problems that do not depend on timing, such as memory leaks or two copies of React.
@@ -342,9 +342,56 @@ The delays matter. They let the deploy come after the page has read the name of 
 
 The [experiments](../tests/integration/files.spec.ts) cover both, and [FILES.md](architecture/FILES.md) explains the design and its limits.
 
+### The same apps in several tabs
+
+People open a shop in two tabs, and the apps in both talk to each other. With `tabs`, each tab is a page that has all the apps:
+
+```ts
+tabs: ['ann', 'ben'],
+nodes: ['shell', 'catalogue', 'cart'],
+url: (tab) => `http://localhost:3000/?tab=${tab}`,
+workload: (rng) => [
+  { atMs: rng.int(0, 1500), node: 'ben', op: 'open' }, // a tab
+  { atMs: rng.int(500, 3000), node: 'ann/catalogue', op: 'add', args: 'Tea' }, // an app in a tab
+],
+files: { faults: [{ policy: delay({ minMs: 0, maxMs: 1000 }), match: { node: 'cart' } }] }, // in every tab
+invariants: [converged({ app: 'cart' })],
+```
+
+- **Operations** of an app name it with its tab, such as `ann/cart`. [`close`, `crash`, `reload` and `open`](#tabs-that-close-crash-and-come-back) name the tab, which goes away with all its apps.
+- **Fault rules** can name an app in one tab (`ann/cart`), an app in every tab (`cart`), or a whole tab (`ann`). A rule for a tab does not touch the messages that its apps send each other.
+- **`observe` and `operations`** get the name of the app without its tab, such as `cart`.
+- **`converged({ app: 'cart' })`** compares that app between the tabs. If its state has more than what must be equal, add a `select`.
+
+The carts of the [shop](../examples/federated-shop/src/cart/app.tsx) send each other what is in them. A cart that only listens misses what was added before it had loaded:
+
+```text
+FAILED  shop in two tabs, cart listens  seed=2
+  6 nodes, 2 operations, 0 deliveries, 0 drops, 0 duplications, 10 files (0 lost)
+
+  Shrunk in 16 runs: operations 4 → 2, faults 9 → 1.
+  Operations: 396ms ben open, 1233ms ann/catalogue add "Tea"
+  Faults:     files/0:delay/ben/shell/0
+
+  converged: nodes disagree: ann/cart=["Tea"] ben/cart=[]
+```
+
+The other cart asks the open tabs what they have when it loads.
+
+A deploy adds a second problem: one tab can still run the old cart while the other already has the new one. With the [recipe above](#deploying-during-a-run), a run can deploy between the two. A new version that only renames a message then no longer reaches the old one. This many of 100 seeds failed:
+
+| Cart | Failed |
+|---|---|
+| Only listens | 53 |
+| Asks the other tabs | 0 |
+| Asks, and a deploy renames its message | 41 |
+| Asks, and a deploy keeps its messages | 0 |
+
+The [experiments](../tests/integration/shop-tabs.spec.ts) cover all four. This cart lives only in the open tabs. If the only tab that knows an item reloads, the item is gone, so a real shop would also store it.
+
 ### Limits of apps
 
-There is one page per run, unless you name several `tabs`, such as `tabs: ['ann', 'ben']`. Each then has all the apps, and [TABS.md](architecture/TABS.md) explains how to name them. [MICROFRONTENDS.md](architecture/MICROFRONTENDS.md) explains the design and all limits.
+All tabs have the same apps, and one of the apps must go without `code`. [TABS.md](architecture/TABS.md) lists the limits of tabs, and [MICROFRONTENDS.md](architecture/MICROFRONTENDS.md) explains the design and all other limits.
 
 ## Tabs that close, crash and come back
 
