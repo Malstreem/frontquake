@@ -1,4 +1,4 @@
-import type { UrlPattern, OpOutcome, NodeId, Json } from '@frontquake/core';
+import type { Experiment, UrlPattern, OpOutcome, NodeId, Json } from '@frontquake/core';
 import {
   requireNoTabOperations,
   type StartOptions,
@@ -6,6 +6,7 @@ import {
   type EndpointId,
   type NodeHost,
   patternSource,
+  splitNode,
 } from '@frontquake/core/host';
 import {
   type RuntimeConfig,
@@ -22,18 +23,19 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
-import { describeEvents, type PageApps, describeApps, Loader } from './loader.js';
+import { describeEvents, type PageApps, describeApps, type PageApp, Loader } from './loader.js';
 
 export interface PageHostOptions {
   /**
    * Page to open for each node. Relative URLs use the context's `baseURL`. With `apps` there is
-   * one page for all nodes, and a function receives the first of them.
+   * one page for all nodes, and a function receives the first of them. With `tabs`, it receives
+   * the tab.
    */
   readonly url: string | ((node: NodeId) => string);
   /**
-   * Makes every node an app on one shared page, by node. The built-in operation `load` decides
-   * when an app loads. Apps that the workload does not load come at the start, in the order of
-   * `nodes`.
+   * Makes every node an app on one shared page, or on the page of each of the `tabs`. The built-in
+   * operation `load` decides when an app loads. Apps that the workload does not load come when
+   * their page opens, in the order of `nodes`.
    */
   readonly apps?: PageApps;
   /**
@@ -48,14 +50,15 @@ export interface PageHostOptions {
    *
    * Timers do not fire and requests are not answered during an operation, so it should act and
    * not wait for a delayed result.
-   * With `apps`, scripts that it makes the page ask for load right after it.
+   * With `apps`, scripts that it makes the page ask for load right after it. With `tabs`, it
+   * receives the name of the app without its tab.
    */
   readonly operations: Readonly<
     Record<string, (page: Page, args: Json, node: NodeId) => Promise<unknown>>
   >;
   /**
    * Reads the state that invariants see. Must return plain JSON. An app that has not loaded yet
-   * is not asked, its state is null.
+   * is not asked, its state is null. With `tabs`, it receives the name of the app without its tab.
    */
   readonly observe: (page: Page, node: NodeId) => Promise<Json>;
   /**
@@ -91,9 +94,19 @@ interface PageNode {
   readonly page: Page;
   /** Installs the runtime whenever the page loads, with the settings of its current life. */
   readonly script: Disposable;
-  /** Only on a page that several nodes share. */
+  /** Only on a page of apps. */
   readonly loader?: Loader;
+  /** Empty for the only page of a run without `tabs`. */
+  readonly tab: string;
+  /** Apps that the coordinator has started. */
+  readonly started: Set<NodeId>;
+  /** Apps whose code may load, whether or not the page has asked for it. */
+  readonly allowed: Set<NodeId>;
+  /** Apps that can be used. */
+  readonly loaded: Set<NodeId>;
   step: number;
+  /** Set until a page that is reloaded comes back. */
+  hasLeft: boolean;
 }
 
 /** Time for Playwright's own timeout to fire first, since its errors say more. */
@@ -114,29 +127,37 @@ let runs = 0;
 const FILES_NEED_APPS =
   'The option files works only with apps. For a page with one app, use apps: { name: {} }';
 
+const TABS_NEED_APPS =
+  'The option tabs works only with apps. For tabs with one app each, name the tabs in nodes';
+const TABS_NEED_OWNER = 'With tabs, one app must go without code. It owns what no other app does';
+
 /** Loads an app on a shared page. */
 const LOAD = 'load';
 
 /**
- * Runs each node as a page of its own, all in one browser context, or as an app on one page.
- * Use a host for one run.
+ * Runs each node as a page of its own, all in one browser context, or as an app on a page that it
+ * shares. Use a host for one run.
  */
-export function createPageHost(context: BrowserContext, options: PageHostOptions): NodeHost {
-  const { url, apps, events, operations, observe, observeServer, ready, network } = options;
+export function createPageHost(
+  context: BrowserContext,
+  options: PageHostOptions & Pick<Experiment, 'tabs'>,
+): NodeHost {
+  const { url, tabs, apps, events, operations, observe, observeServer, ready, network } = options;
   const { timeoutMs = 10_000, quietMs = 50 } = options;
   const appConfigs = apps && describeApps(apps);
   if (apps && ready) throw new Error('With apps, give each app its own ready');
   if (apps && LOAD in operations) throw new Error('With apps, the operation load is built in');
+  if (tabs && !apps) throw new Error(TABS_NEED_APPS);
+  if (tabs && appConfigs!.every(({ code }) => code !== undefined)) throw new Error(TABS_NEED_OWNER);
   requireNoTabOperations(Object.keys(operations));
   const startDate = new Date(options.startDate ?? DEFAULT_START_DATE);
   if (Number.isNaN(startDate.getTime())) {
     throw new RangeError(`startDate is not a date: ${String(options.startDate)}`);
   }
-  const nodes = new Map<NodeId, PageNode>();
-  /** Apps whose code may load, whether or not the page has asked for it. */
-  const allowed = new Set<NodeId>();
-  /** Apps that can be used. */
-  const loaded = new Set<NodeId>();
+  /** Open pages, by tab. */
+  const pages = new Map<string, PageNode>();
+  /** Every life of every page of apps. */
+  const lives: PageNode[] = [];
   const runId = `run${++runs}`;
   const browser = context.browser();
 
@@ -174,25 +195,41 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
       `${name} on ${page.url()}`,
     );
 
+  /** The page of a node. Without `tabs`, all apps are on the same one, also an unknown app. */
+  const tabOf = (node: NodeId): string => (tabs ? splitNode(node).tab : apps ? '' : node);
+  /** What the test calls it. */
+  const nameOf = (node: NodeId): string => (tabs ? splitNode(node).app : node);
+  const nodeIn = (tab: string, app: string): NodeId => (tabs ? `${tab}/${app}` : app);
+  const appOf = (node: NodeId): PageApp => {
+    const app = apps![nameOf(node)];
+    if (!app) throw new Error(`apps does not describe ${nameOf(node)}`);
+    return app;
+  };
+
+  const findOpen = (node: NodeId): PageNode | undefined => {
+    const found = pages.get(tabOf(node));
+    return found?.hasLeft ? undefined : found;
+  };
+
   const find = (node: NodeId): PageNode => {
-    // Code that no app owns runs on the shared page too.
-    const found = nodes.get(node) ?? (apps && [...nodes.values()][0]);
+    const found = findOpen(node);
     if (!found) throw new Error(`Node ${node} is not running`);
     return found;
   };
 
   /**
-   * Opens a page with the runtime installed, or loads it again if the node still has one. Its
-   * boot step stays open.
+   * Opens a page with the runtime installed, or loads it again if it is still there. Its boot
+   * step stays open.
    */
   const open = async (
     node: NodeId,
     configs: RuntimeConfig['apps'],
     { controlFiles, nowMs, life }: Omit<StartOptions, 'loadLater'>,
   ): Promise<PageNode> => {
-    const reloading = nodes.get(node);
+    const tab = tabOf(node);
+    const reloading = pages.get(tab);
     const page = reloading?.page ?? (await context.newPage());
-    const loader = apps && new Loader(page, configs, { controlFiles: controlFiles === true });
+    const loader = apps && new Loader(page, configs, { controlFiles: controlFiles === true, life });
     page.setDefaultTimeout(timeoutMs);
     const config: RuntimeConfig = {
       apps: configs,
@@ -209,15 +246,27 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
     const script = await page.addInitScript({
       content: `(() => {${runtimeScript};__frontquakeRuntime.installInFrame(${JSON.stringify(config)});})();`,
     });
-    const pageNode: PageNode = { page, script, step: BOOT_STEP, ...(loader && { loader }) };
-    nodes.set(node, pageNode);
+    const pageNode: PageNode = {
+      page,
+      script,
+      ...(loader && { loader }),
+      tab,
+      started: new Set([node]),
+      allowed: new Set(),
+      loaded: new Set(),
+      step: BOOT_STEP,
+      hasLeft: false,
+    };
+    pages.set(tab, pageNode);
+    if (apps) lives.push(pageNode);
     await loader?.install();
+    await reloading?.loader?.uninstall();
 
     // The load event does not come as long as a script of the page is held back.
     const waitUntil = loader ? 'commit' : 'load';
     const response = await (reloading
       ? page.reload({ waitUntil })
-      : page.goto(typeof url === 'string' ? url : url(node), { waitUntil }));
+      : page.goto(typeof url === 'string' ? url : url(tabs ? tab : node), { waitUntil }));
     if (response && response.status() >= 400) {
       throw new Error(`${response.url()} responded with status ${response.status()}`);
     }
@@ -232,11 +281,12 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
   };
 
   /** Waits for the apps that have just come. */
-  const greet = async ({ page, loader }: PageNode): Promise<void> => {
+  const greet = async ({ page, loader, tab, started, loaded }: PageNode): Promise<void> => {
     if (!loader) return;
     loader.check();
-    for (const [node, { code, ready }] of Object.entries(apps!)) {
-      const hasCome = code !== undefined || nodes.has(node);
+    for (const [name, { code, ready }] of Object.entries(apps!)) {
+      const node = nodeIn(tab, name);
+      const hasCome = code !== undefined || started.has(node);
       if (!hasCome || !loader.has(node) || loaded.has(node)) continue;
       if (ready) await limit(ready(page), `ready() for ${node}`);
       loaded.add(node);
@@ -255,7 +305,7 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
 
   /** Lets an app load as the rest of an open step. */
   const load = async (pageNode: PageNode, node: NodeId, step: number): Promise<NodeEffects> => {
-    allowed.add(node);
+    pageNode.allowed.add(node);
     pageNode.loader!.allow(node);
     await finish(pageNode);
     return end(pageNode, step);
@@ -287,6 +337,10 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
     return withFiles(pageNode, effects);
   };
 
+  /** Whether a page wanted code of the app, which shows that its patterns are right. */
+  const wasAskedFor = (app: string): boolean =>
+    lives.some(({ loader, tab }) => loader!.mayHaveAsked(nodeIn(tab, app)));
+
   return {
     // What BroadcastChannel provides between open pages.
     guarantees: { ordered: true, lossless: true, noDuplicates: true },
@@ -303,26 +357,27 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
         if (ready) await limit(ready(opened.page), `ready() for ${node}`);
         return command(opened, 'endStep', BOOT_STEP);
       }
-      const app = apps![node];
-      if (!app) throw new Error(`apps does not describe ${node}`);
-      const comesWithPage = app.code === undefined;
-      const [shared] = nodes.values();
+      const comesWithPage = appOf(node).code === undefined;
+      const shared = findOpen(node);
       if (shared) {
-        nodes.set(node, shared);
+        shared.started.add(node);
         if (comesWithPage) await finish(shared);
         if (comesWithPage || loadLater) return withFiles(shared, []);
         const step = ++shared.step;
-        await command(shared, 'beginStep', step, 0);
+        await command(shared, 'beginStep', step, options.nowMs);
         return load(shared, node, step);
       }
-      const opened = await open(node, appConfigs, options);
+      const configs = appConfigs.map((app) => ({ ...app, node: nodeIn(tabOf(node), app.node) }));
+      const opened = await open(node, configs, options);
       if (!comesWithPage && !loadLater) return load(opened, node, BOOT_STEP);
       await finish(opened);
       return end(opened, BOOT_STEP);
     },
 
     async leave(node, how, nowMs) {
-      if (apps) throw new Error(`With apps, the operation ${how} is not supported`);
+      if (apps && !tabs) {
+        throw new Error(`With apps but no tabs, the operation ${how} is not supported`);
+      }
       const pageNode = find(node);
       // An app that crashes is not told, but what it did since its last step still counts.
       const effects = await (how === 'crash'
@@ -330,34 +385,38 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
         : command(pageNode, 'leave', ++pageNode.step, nowMs));
       // A reload needs the same page again, because that keeps its session storage.
       if (how !== 'reload') {
-        await limit(pageNode.page.close(), `Closing ${node}`);
-        nodes.delete(node);
+        await limit(pageNode.page.close(), `Closing ${tabOf(node)}`);
+        pages.delete(tabOf(node));
       }
+      pageNode.hasLeft = true;
       return effects;
     },
 
-    sharing: (node) => (apps ? Object.keys(apps) : [node]),
+    sharing: (node) => (apps ? Object.keys(apps).map((app) => nodeIn(tabOf(node), app)) : [node]),
 
     async invoke(node, op, args, nowMs) {
       const pageNode = find(node);
       if (apps && op === LOAD) {
-        if (apps[node]!.code === undefined) {
+        if (appOf(node).code === undefined) {
           throw new Error(`${node} comes with the page, so it cannot be loaded. Give it a code`);
         }
-        if (allowed.has(node)) throw new Error(`${node} is already loaded`);
+        if (pageNode.allowed.has(node)) {
+          const reason = `${node} is already loaded`;
+          return { outcome: { status: 'failed', reason }, effects: [] };
+        }
         const step = ++pageNode.step;
         await command(pageNode, 'beginStep', step, nowMs);
         return { outcome: { status: 'ok' }, effects: await load(pageNode, node, step) };
       }
       const operation = operations[op];
       if (!operation) throw new Error(`Unknown operation: ${op}`);
-      if (apps && !loaded.has(node)) {
+      if (apps && !pageNode.loaded.has(node)) {
         return { outcome: { status: 'failed', reason: `${node} is not loaded` }, effects: [] };
       }
       const step = ++pageNode.step;
       await command(pageNode, 'beginStep', step, nowMs);
       const outcome = await limit(
-        attempt(operation(pageNode.page, args, node)),
+        attempt(operation(pageNode.page, args, nameOf(node))),
         `${op} on ${node}`,
       );
       if (pageNode.page.isClosed()) throw new Error(`The page of ${node} closed during ${op}`);
@@ -386,8 +445,9 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
     },
 
     async observe(node) {
+      const { page, loaded } = find(node);
       if (apps && !loaded.has(node)) return null;
-      return limit(observe(find(node).page, node), `observe() on ${node}`);
+      return limit(observe(page, nameOf(node)), `observe() on ${node}`);
     },
 
     ...(observeServer && {
@@ -395,22 +455,23 @@ export function createPageHost(context: BrowserContext, options: PageHostOptions
     }),
 
     async stop(node) {
-      const pageNode = nodes.get(node);
-      nodes.delete(node);
-      if (pageNode) await limit(pageNode.page.close(), `Closing ${node}`);
-      if (allowed.has(node) && !pageNode?.loader?.mayHaveAsked(node) && !apps![node]!.optional) {
-        throw new Error(
-          `The page never asked for its code: ${String(apps![node]!.code)}. ` +
-            'If not every run opens this app, set optional: true.',
-        );
-      }
+      const pageNode = pages.get(tabOf(node));
+      if (!pageNode) return;
+      await limit(pageNode.page.close(), `Closing ${node}`);
+      if (!pageNode.allowed.has(node)) return;
+      const { code, optional } = appOf(node);
+      if (optional || wasAskedFor(nameOf(node))) return;
+      throw new Error(
+        `The page never asked for its code: ${String(code)}. ` +
+          'If not every run opens this app, set optional: true.',
+      );
     },
 
     async quiet() {
       await sleep(quietMs);
       const effects = await Promise.all(
-        [...nodes.values()].map(async (node) =>
-          withFiles(node, await command(node, 'takeActions')),
+        [...pages.values()].map(async (page) =>
+          withFiles(page, await command(page, 'takeActions')),
         ),
       );
       return effects.flat() satisfies NodeEffects;

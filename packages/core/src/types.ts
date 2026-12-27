@@ -236,7 +236,8 @@ export interface Experiment {
   /**
    * Opens several tabs that each have all of `nodes` as apps. The nodes of the run are then called
    * `ann/cart` and so on. Operations of an app name such a node, and `close`, `crash`, `reload`
-   * and `open` name the tab. A fault rule can name a node, a tab, or an app in every tab.
+   * and `open` name the tab. A fault rule can name a node, a tab, or an app in every tab. In the
+   * browser, this needs `apps`.
    */
   readonly tabs?: readonly string[];
   /** Expanded in full before the run, so the plan is plain data. */

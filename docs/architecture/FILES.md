@@ -129,7 +129,7 @@ The public API only grows, so this can be part of any version.
 
 - **Scripts only.** Stylesheets, images and fonts load as they do today. A stylesheet that fails can keep an app from showing up, so it would come next.
 - **Only what was measured in Chromium.** Other browsers may treat a failed `import()` differently.
-- **One page for each run**, as with `apps` today. [TABS.md](TABS.md) proposes several tabs with several apps.
+- **Two apps that wait for the same ES module** can start in either order once it arrives, so the same seed can give two traces. In 40 runs of a small page, one app was first 17 times and the other 23 times. Without a shared module, all 40 were the same. The order comes from the browser, and we do not control it yet. The webpack shop did not show this.
 - **More steps.** One start of the shop loads 5 files, so a run gets about that many steps more.
 - **An app can count as loaded too early**, if its first file has arrived and the page has not asked for the next one yet. That happens if `code` includes `remoteEntry.js`.
 - **Files with a hash in their name** make traces differ between builds. That is so today for errors that name a file.

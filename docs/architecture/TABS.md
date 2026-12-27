@@ -1,6 +1,6 @@
 # Several tabs with several apps each
 
-Status: **approved**. The engine and in-memory nodes can do it (P1). Real pages follow in P2.
+Status: **approved**. The engine, in-memory nodes (P1) and real pages (P2) can do it. An example and a guide follow in P3.
 Read [MICROFRONTENDS.md](MICROFRONTENDS.md) and [CRASHES.md](CRASHES.md) first. This design joins the two.
 
 ## 1. The problem
@@ -114,7 +114,8 @@ For users, the API only grows. Experiments without `tabs` keep their names, ids 
 - **All tabs belong to one user**, because they share cookies and storage. Two users would need two browser contexts, which cannot hear each other's channels.
 - **`storage` events are not controlled.** The browser tells the other tabs itself when `localStorage` changes. In our test with two ordinary tabs, an app that sent a message in response made the run `inconclusive` in 10 of 10 runs. It is noticed, but not explored. Apps in several tabs often use these events, so this would be the most useful next feature.
 - **An old and a new version side by side** should work with the [recipe for deploys](../GUIDE.md#deploying-during-a-run) and a `reload`. Untested.
-- **Losing the first file of a tab** was not tried in the prototype, only a late one.
+- **One app must go without `code`** on real pages. Otherwise code that no app owns would have the same name in every tab.
+- **Two apps that wait for the same file** can start in either order, which makes traces differ. See the [limits of files](FILES.md#5-limits-of-this-version).
 - **Only two tabs were tried in depth.** With four, we measured the time and nothing else.
 
 ## 6. Build order
@@ -124,7 +125,7 @@ Each step is one pull request with its own tests.
 | Step | Contents | Done when |
 |---|---|---|
 | P1. Core. **Done** | `tabs`, names in rules and operations, whole tabs that go away, the right listener in reports, `converged({ app })`, in-memory nodes | For many seeds: runs repeat, nothing reaches an app whose tab is closed, and failures shrink. Old experiments give the same traces |
-| P2. Playwright | Several real pages with apps, ids of files after a restart, closing and reloading | One seed gives the same trace in 20 of 20 runs, for each way a tab can go away, and also if its first file is lost |
+| P2. Playwright. **Done** | Several real pages with apps, ids of files after a restart, closing and reloading | One seed gives the same trace in 20 of 20 runs, for each way a tab can go away, and also if its first file is lost |
 | P3. Example and guide | The shop in two tabs, in one version whose late cart shows an old number, and one that asks for it. An old and a new version side by side | The broken one fails, shrinks and replays, and the correct one passes |
 
 ## 7. Decisions made

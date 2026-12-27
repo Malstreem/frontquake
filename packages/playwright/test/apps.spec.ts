@@ -154,7 +154,11 @@ test.describe('several apps on one page', () => {
     const twice = await frontquake.run(
       shop({ workload: () => [op(1, 'cart', 'load'), op(2, 'cart', 'load')] }),
     );
-    expect(twice).toMatchObject({ verdict: 'errored', problems: ['cart is already loaded'] });
+    expect(twice).toMatchObject({ verdict: 'passed', problems: [] });
+    expect(outcomes(twice)).toEqual([
+      { status: 'ok' },
+      { status: 'failed', reason: 'cart is already loaded' },
+    ]);
   });
 
   test('can come with the page, as scripts that would block it', async ({ frontquake }) => {
