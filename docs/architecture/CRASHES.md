@@ -166,7 +166,7 @@ For the server, a `drop` rule under `network` with a window does the same today.
 - **IndexedDB** stays uncontrolled. Apps that act on its answers are mostly `inconclusive`, as they are today. This matters more here, because many apps restore their state from it.
 - **Web Locks** are not controlled. When a tab goes away, the browser hands its lock to a waiting tab whenever it likes. What that tab does then is a stray.
 - **Only the test closes tabs.** An app that calls `location.reload()`, or follows a link to another page, still ends the run as `errored`.
-- **Not for several apps on one page.** All of them would go away together. An experiment with `apps` refuses these operations for now.
+- **Not for several apps on one page.** All of them go away together, so an experiment with `apps` needs [`tabs`](TABS.md) for these operations.
 - **`beforeunload` is not sent**, since it can open a dialog. Neither is `unload`, which Chromium did not run either.
 - **A crash is a page that closes without telling the app.** The renderer process does not really crash. For the other tabs we saw no difference.
 - **A crashed tab comes back as a new one**, with empty `sessionStorage`. Browsers that restore a tab may keep it.

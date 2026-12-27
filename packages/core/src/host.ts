@@ -4,5 +4,5 @@
  */
 export type * from './protocol.js';
 export { patternSource } from './pattern.js';
-export { requireNoTabOperations, TAB_OPERATIONS, type TabOperation } from './tabs.js';
+export { requireNoTabOperations, type TabOperation, TAB_OPERATIONS, splitNode } from './tabs.js';
 export type { Leaving, NodeHost, StartOptions, TransportGuarantees } from './types.js';

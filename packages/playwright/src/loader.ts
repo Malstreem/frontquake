@@ -17,7 +17,8 @@ export interface PageApp {
    * app may load, so a file that other apps need as well must not match. Add the names that a
    * development build reports for source files, such as `webpack://cart/./src/**`.
    *
-   * One app can go without: it owns all other code and comes with the page.
+   * One app can go without: it owns all other code and comes with the page. With `tabs`, one has
+   * to.
    */
   readonly code?: UrlPattern | readonly UrlPattern[];
   /**
@@ -38,6 +39,7 @@ export type PageApps = Readonly<Record<NodeId, PageApp>>;
 /** Resources besides scripts that a page needs before its code can run. */
 const AWAITED: readonly string[] = ['document', 'stylesheet'];
 const POLL_MS = 2;
+const EVERYTHING = '**/*';
 
 /** Describes the apps to the page. */
 export function describeApps(apps: PageApps): readonly AppConfig[] {
@@ -85,15 +87,17 @@ export class Loader {
   readonly #held = new Map<FileId, WaitingScript>();
   readonly #files = new Map<NodeId | undefined, AppFiles>();
   readonly #controlFiles: boolean;
+  readonly #life: number;
   /** URLs of the scripts that the page wanted while it opened and that are still missing. */
   #opening: Set<string> | undefined;
   /** Owner of all code that no pattern matches. */
   readonly #rest: NodeId | undefined;
   #problem: string | undefined;
 
-  constructor(page: Page, apps: readonly AppConfig[], { controlFiles = false } = {}) {
+  constructor(page: Page, apps: readonly AppConfig[], { controlFiles = false, life = 1 } = {}) {
     this.#page = page;
     this.#controlFiles = controlFiles;
+    this.#life = life;
     this.#rest = apps.find(({ code }) => code === undefined)?.node;
     this.#apps = apps.flatMap(({ node, code }) =>
       code === undefined ? [] : [{ node, code: new RegExp(code) }],
@@ -102,25 +106,18 @@ export class Loader {
 
   /** Must be called before the page navigates. */
   async install(): Promise<void> {
-    const done = (request: Request) => void this.#pending.delete(request);
-    this.#page.on('requestfinished', done);
-    this.#page.on('requestfailed', done);
-    this.#page.on('request', (request) => {
-      if (AWAITED.includes(request.resourceType())) this.#pending.add(request);
-    });
-    await this.#page.route('**/*', async (route) => {
-      const request = route.request();
-      if (new URL(request.url()).pathname === LOAD_PATH) {
-        const status = (await this.#loadNext()) ? 200 : LOADED_ALL;
-        // The page may have closed in the meantime.
-        await route.fulfill({ status }).catch(() => {});
-      } else if (request.resourceType() === 'script') {
-        this.#waiting.push({ node: this.#ownerOf(request.url()), route });
-      } else {
-        // On to the routes of the test, which may serve or change the file.
-        await route.fallback();
-      }
-    });
+    this.#page.on('request', this.#start);
+    this.#page.on('requestfinished', this.#finish);
+    this.#page.on('requestfailed', this.#finish);
+    await this.#page.route(EVERYTHING, this.#handle);
+  }
+
+  /** Leaves the page to the loader of its next life. */
+  async uninstall(): Promise<void> {
+    this.#page.off('request', this.#start);
+    this.#page.off('requestfinished', this.#finish);
+    this.#page.off('requestfailed', this.#finish);
+    await this.#page.unroute(EVERYTHING, this.#handle);
   }
 
   /** Lets the code of an app load from now on. */
@@ -163,7 +160,9 @@ export class Loader {
     for (let next = this.#takeNext(); next; next = this.#takeNext()) {
       const node = next.node ?? this.#rest;
       const owner = node ?? UNKNOWN_NODE;
-      const id = `${owner}/f${++this.#filesOf(node).asked}`;
+      // No id returns after the page was reopened.
+      const prefix = this.#life === 1 ? 'f' : `${this.#life}.f`;
+      const id = `${owner}/${prefix}${++this.#filesOf(node).asked}`;
       this.#held.set(id, next);
       asked.push({ id, node: owner, url: next.route.request().url() });
     }
@@ -196,6 +195,26 @@ export class Loader {
   check(): void {
     if (this.#problem !== undefined) throw new Error(this.#problem);
   }
+
+  readonly #start = (request: Request): void => {
+    if (AWAITED.includes(request.resourceType())) this.#pending.add(request);
+  };
+
+  readonly #finish = (request: Request): void => void this.#pending.delete(request);
+
+  readonly #handle = async (route: Route): Promise<void> => {
+    const request = route.request();
+    if (new URL(request.url()).pathname === LOAD_PATH) {
+      const status = (await this.#loadNext()) ? 200 : LOADED_ALL;
+      // The page may have closed in the meantime.
+      await route.fulfill({ status }).catch(() => {});
+    } else if (request.resourceType() === 'script') {
+      this.#waiting.push({ node: this.#ownerOf(request.url()), route });
+    } else {
+      // On to the routes of the test, which may serve or change the file.
+      await route.fallback();
+    }
+  };
 
   /** Returns false if there was nothing to load. */
   async #loadNext(): Promise<boolean> {

@@ -43,6 +43,7 @@ How to describe an experiment, read its result, and test different kinds of apps
 | `name`, `seed` | Identify the run. The same seed makes the same decisions |
 | `url` | Page to open for each node, as text or a function of the node's name |
 | `nodes` | Names of the tabs, or of the apps on one page |
+| `tabs` | Opens [several tabs that each have all the apps](#limits-of-apps). Only with `apps` |
 | `apps`, `events` | Only for [several apps on one page](#several-apps-on-one-page) |
 | `operations` | What can be done on a page, by name, using the normal Playwright API. `close`, `crash`, `reload` and `open` are [built in](#tabs-that-close-crash-and-come-back) |
 | `observe` | Reads the state of a page that invariants will see. Must return plain JSON |
@@ -343,7 +344,7 @@ The [experiments](../tests/integration/files.spec.ts) cover both, and [FILES.md]
 
 ### Limits of apps
 
-There is one page per run. [MICROFRONTENDS.md](architecture/MICROFRONTENDS.md) explains the design and all limits.
+There is one page per run, unless you name several `tabs`, such as `tabs: ['ann', 'ben']`. Each then has all the apps, and [TABS.md](architecture/TABS.md) explains how to name them. [MICROFRONTENDS.md](architecture/MICROFRONTENDS.md) explains the design and all limits.
 
 ## Tabs that close, crash and come back
 
@@ -371,7 +372,7 @@ workload: (rng) => {
 - **A closed tab is missing from `states`**, and operations on it fail without ending the run. In invariants, count only `operations` with `outcome.status === 'ok'`. Otherwise shrinking can leave you with a click in a closed tab instead of your bug.
 - **Closed tabs stay closed** at the end. If an invariant needs the tab, add an `open`.
 - **To cut a tab off** from the others without closing it, use `faults: [...isolate('ann', { fromMs: 1000, untilMs: 3000 })]`.
-- These operations do not work with `apps`.
+- With `apps`, these operations need the option `tabs`. A tab then goes away with all its apps.
 
 The [order form](../examples/order-form/src/orders.ts) can also remember unfinished orders and send them again when it opens. If it does not remember their keys, the server takes them for new ones:
 
