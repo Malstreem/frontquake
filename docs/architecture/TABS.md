@@ -115,7 +115,7 @@ For users, the API only grows. Experiments without `tabs` keep their names, ids 
 - **`storage` events are not controlled.** The browser tells the other tabs itself when `localStorage` changes. In our test with two ordinary tabs, an app that sent a message in response made the run `inconclusive` in 10 of 10 runs. It is noticed, but not explored. Apps in several tabs often use these events, so this would be the most useful next feature.
 - **An old and a new version side by side** should work with the [recipe for deploys](../GUIDE.md#deploying-during-a-run) and a `reload`. Untested.
 - **One app must go without `code`** on real pages. Otherwise code that no app owns would have the same name in every tab.
-- **Two apps that wait for the same file** can start in either order, which makes traces differ. See the [limits of files](FILES.md#5-limits-of-this-version).
+- **Two apps in one tab that wait for the same ES module** can start in either order with Chromium up to version 161, which makes traces differ. The [limits of files](FILES.md#5-limits-of-this-version) tell why, and how to avoid it.
 - **Only two tabs were tried in depth.** With four, we measured the time and nothing else.
 
 ## 6. Build order

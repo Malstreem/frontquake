@@ -28,7 +28,7 @@ It made no difference whether the connection was lost or the answer was 404. The
 
 ### Browsers
 
-From [`evidence/loading.mjs`](evidence/loading.mjs), on one Windows machine with headless Chromium 158. Each result was the same in 20 of 20 runs.
+From [`evidence/loading.mjs`](evidence/loading.mjs), on one Windows machine with headless Chromium 158. Each result in the table was the same in 20 of 20 runs.
 
 | Question | Result | Consequence |
 |---|---|---|
@@ -129,7 +129,10 @@ The public API only grows, so this can be part of any version.
 
 - **Scripts only.** Stylesheets, images and fonts load as they do today. A stylesheet that fails can keep an app from showing up, so it would come next.
 - **Only what was measured in Chromium.** Other browsers may treat a failed `import()` differently.
-- **Two apps that wait for the same ES module** can start in either order once it arrives, so the same seed can give two traces. In 40 runs of a small page, one app was first 17 times and the other 23 times. Without a shared module, all 40 were the same. The order comes from the browser, and we do not control it yet. The webpack shop did not show this.
+- **Two apps that wait for the same ES module** can start in either order once it arrives, so the same seed can give two traces. The errors come in either order too if the module is lost.
+  - **Cause:** Chromium up to version 161 keeps those who wait in a set ordered by memory address. In part E of [`evidence/loading.mjs`](evidence/loading.mjs), which uses Chromium alone, only the use of memory differs between runs, and either app comes first. Chromium 162 [keeps them in order](https://github.com/chromium/chromium/commit/feb57cda28). We have only read that change, not run it.
+  - **Not only with `files`:** Without it, apps that load at the start come one after the other, so the module is there before the second app asks for it. If one click opens both apps, the order varies there as well. So it does if a page calls `import()` twice for one module that has not arrived.
+  - **Until then:** let the page bring the module, with an `import` in its first script or a `modulepreload` link. Then 40 of 40 runs were the same. In return, the seed cannot make that file late or lose it.
 - **More steps.** One start of the shop loads 5 files, so a run gets about that many steps more.
 - **An app can count as loaded too early**, if its first file has arrived and the page has not asked for the next one yet. That happens if `code` includes `remoteEntry.js`.
 - **Files with a hash in their name** make traces differ between builds. That is so today for errors that name a file.
