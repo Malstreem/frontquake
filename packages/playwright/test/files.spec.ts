@@ -189,6 +189,44 @@ test.describe('app files', () => {
     expect(readies).toBe(1);
   });
 
+  test('can come under another name after a deploy', async ({ frontquake }) => {
+    const pages: Record<string, string> = {
+      ...SHOP,
+      '/shell.js': SHOP['/shell.js']!.replace(
+        "import('/cart/app.js');",
+        "import('/cart/app.js').catch(() => import('/cart/app.v2.js'));",
+      ),
+      '/cart/app.v2.js': SHOP['/cart/app.js']!,
+    };
+    delete pages['/cart/app.js'];
+    const faults = [{ policy: always(100), match: { node: 'cart' } }];
+    const result = await frontquake.run(shop(faults, {}, pages));
+    expect(result).toMatchObject({ verdict: 'passed', problems: [] });
+    // The old name, the new one, and the second file.
+    expect(states(result, 'cart')).toEqual([
+      [0, null],
+      [300, 1],
+    ]);
+  });
+
+  test('do not make up for a lost one if they were already on their way', async ({
+    frontquake,
+  }) => {
+    const pages = {
+      ...SHOP,
+      '/cart/app.js': "import('/cart/part.js'); import('/cart/slow.js');",
+      '/cart/slow.js': '',
+    };
+    const faults = [
+      { policy: lose, match: { url: '**/cart/part.js' } },
+      { policy: always(100), match: { url: '**/cart/slow.js' } },
+    ];
+    const result = await frontquake.run(shop(faults, {}, pages));
+    expect(result).toMatchObject({ verdict: 'passed', problems: [] });
+    expect(paths(result, 'file.loaded').at(-1)).toBe('/cart/slow.js');
+    expect(states(result, 'cart')).toEqual([[0, null]]);
+  });
+
   test('that several apps need keep all of them out', async ({ frontquake }) => {
     const result = await frontquake.run(shop([{ policy: lose, match: { url: '**/shared.js' } }]));
     expect(result.problems).toEqual([]);

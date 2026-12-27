@@ -59,13 +59,19 @@ interface WaitingScript {
   readonly route: Route;
 }
 
+/** A script that the coordinator decides about. */
+interface HeldScript extends WaitingScript {
+  /** Its position among the scripts of its app, from 1. */
+  readonly position: number;
+}
+
 /** What became of the scripts of one app, if the coordinator decides about them. */
 interface AppFiles {
   /** Already reported to the coordinator. */
   asked: number;
   arrived: number;
-  /** URLs of scripts that failed and have not arrived since. */
-  readonly failed: Set<string>;
+  /** URLs of scripts that are missing, and how many the app had asked for when each failed. */
+  readonly failed: Map<string, number>;
 }
 
 /**
@@ -84,7 +90,7 @@ export class Loader {
   readonly #waiting: WaitingScript[] = [];
   readonly #pending = new Set<Request>();
   /** Scripts that the coordinator knows about. */
-  readonly #held = new Map<FileId, WaitingScript>();
+  readonly #held = new Map<FileId, HeldScript>();
   readonly #files = new Map<NodeId | undefined, AppFiles>();
   readonly #controlFiles: boolean;
   readonly #life: number;
@@ -162,8 +168,9 @@ export class Loader {
       const owner = node ?? UNKNOWN_NODE;
       // No id returns after the page was reopened.
       const prefix = this.#life === 1 ? 'f' : `${this.#life}.f`;
-      const id = `${owner}/${prefix}${++this.#filesOf(node).asked}`;
-      this.#held.set(id, next);
+      const position = ++this.#filesOf(node).asked;
+      const id = `${owner}/${prefix}${position}`;
+      this.#held.set(id, { ...next, position });
       asked.push({ id, node: owner, url: next.route.request().url() });
     }
     this.#opening ??= new Set(
@@ -174,7 +181,8 @@ export class Loader {
 
   /** Lets a script load that `takeAsked` reported, and waits until it has arrived. */
   async release(id: FileId): Promise<void> {
-    const { node, route } = this.#takeHeld(id);
+    const script = this.#takeHeld(id);
+    const { route } = script;
     const request = route.request();
     this.#pending.add(request);
     await route.fallback();
@@ -182,14 +190,14 @@ export class Loader {
     const response = await request.response();
     // Such as 304, if the page has asked for the same file before.
     const isFine = !request.failure() && response !== null && response.status() < 400;
-    this.#settle(node, request, isFine);
+    this.#settle(script, isFine);
   }
 
   /** Lets a script fail as if the connection was lost. */
   async lose(id: FileId): Promise<void> {
-    const { node, route } = this.#takeHeld(id);
-    await route.abort('connectionfailed');
-    this.#settle(node, route.request(), false);
+    const script = this.#takeHeld(id);
+    await script.route.abort('connectionfailed');
+    this.#settle(script, false);
   }
 
   check(): void {
@@ -239,7 +247,7 @@ export class Loader {
     return index < 0 ? undefined : this.#waiting.splice(index, 1)[0];
   }
 
-  #takeHeld(id: FileId): WaitingScript {
+  #takeHeld(id: FileId): HeldScript {
     const script = this.#held.get(id);
     if (!script) throw new Error(`${id} is not waiting`);
     this.#held.delete(id);
@@ -248,19 +256,25 @@ export class Loader {
 
   #filesOf(node: NodeId | undefined): AppFiles {
     let files = this.#files.get(node);
-    if (!files) this.#files.set(node, (files = { asked: 0, arrived: 0, failed: new Set() }));
+    if (!files) this.#files.set(node, (files = { asked: 0, arrived: 0, failed: new Map() }));
     return files;
   }
 
-  #settle(node: NodeId | undefined, request: Request, hasArrived: boolean): void {
-    const files = this.#filesOf(node ?? this.#rest);
-    const url = withoutQuery(request.url());
-    if (hasArrived) {
-      files.arrived++;
-      files.failed.delete(url);
-      this.#opening?.delete(url);
-    } else {
-      files.failed.add(url);
+  #settle({ node = this.#rest, route, position }: HeldScript, hasArrived: boolean): void {
+    const files = this.#filesOf(node);
+    const url = withoutQuery(route.request().url());
+    if (!hasArrived) {
+      files.failed.set(url, files.asked);
+      return;
+    }
+    files.arrived++;
+    files.failed.delete(url);
+    this.#opening?.delete(url);
+    // An app that asked for it after a failure got over that. After a deploy, for example, the same
+    // code has another name. Files that belong to no app say nothing about who still needs them.
+    if (node === this.#rest) return;
+    for (const [missing, askedBefore] of files.failed) {
+      if (position > askedBefore) files.failed.delete(missing);
     }
   }
 
